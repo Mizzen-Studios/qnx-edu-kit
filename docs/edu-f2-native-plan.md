@@ -1,4 +1,4 @@
-# EDU F2 — native acceptance plan (not run)
+# EDU F2 — native acceptance plan (see dated receipts)
 
 [Steps 7](../steps/step7/README.md) and [8](../steps/step8/README.md) are an
 opt-in extension. The synchronous F1 binary, scripts and
@@ -12,7 +12,7 @@ Use a separately approved lease and the existing licensed offline SDK, with
 no activation, installs or SDK/binary redistribution. Record the clean source
 SHA, approved stock artifact identity, and full hashes for source, ELF and
 test image. Use a separate output directory outside Git, building QNX x86-64
-with the existing SDP environment (commands shown, **not executed**):
+with the existing SDP environment (see the [2026-12-08 build receipt](acceptance/edu-f2-20261208/build-r1.json) for the first execution):
 
 ```sh
 qcc -Vgcc_ntox86_64 -std=gnu11 -O0 -g3 -Wall -Wextra -Werror -o edu_async "$src/native/edu_async.c" -lpci
@@ -24,8 +24,14 @@ workflow. Keep the established serial execution and caps:
 HOST2GiB/CPU100%/nice15/TCG256/reserve64/swap0, 1 vCPU, SDK1GiB **or**
 native512MiB, never both. Reap the SDK before opening the native slot. Use
 the legacy `--pci-line` only for the already established stock route and log
-PCI metadata; do not rewrite routing. No QEMU boot or lease was used for F2
-host work.
+PCI metadata; do not rewrite routing. No QEMU boot or lease is used for F2 host-only checks.
+
+The [first target receipt](acceptance/edu-f2-20261208/target-r1.json)
+records one capped stock boot. The target reached its shell, but the harness
+incorrectly expected `uname -m` to say `x86_64`; it returned `x86pc`. The
+harness stopped before transferring either ELF. QEMU was reaped by the host
+owner; this was not a guest-initiated shutdown. No native F2 check passed.
+The approved SDK and target attempts were both consumed; no retry was made.
 
 ## Native pass criteria
 

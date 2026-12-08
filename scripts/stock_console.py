@@ -54,8 +54,8 @@ def pump(wait=.05):
   b=os.read(proc.stdout.fileno(),65536)
   if b:serial.extend(b);(control/'serial.private').write_bytes(serial)
   elif proc.poll() is not None:raise RuntimeError('QEMU exit '+str(proc.returncode))
-def send(text):
- b=(text+'\n').encode()
+def send(text, interrupt=False):
+ b=(text if interrupt else text+'\n').encode()
  for i in range(0,len(b),96):proc.stdin.write(b[i:i+96]);proc.stdin.flush();time.sleep(.01)
 def until(marker,start,timeout):
  end=time.monotonic()+timeout
@@ -73,7 +73,19 @@ try:
   job=jobs[0];req=json.loads(job.read_text());ident=job.stem;result={'id':ident,'kind':req['kind'],'started':time.time()}
   try:
    if req['kind']=='send':
-    start=len(serial);send(req['text']);result['text']=req['text'];result['output']=until(req['marker'],start,req.get('timeout',60)) if req.get('marker') else '';result['status']='DONE'
+    start=len(serial);send(req['text'], interrupt=req['text']=="\x03");result['text']=req['text'];result['output']=until(req['marker'],start,req.get('timeout',60)) if req.get('marker') else '';result['status']='DONE'
+   elif req['kind']=='guest-shutdown':
+    start=len(serial)
+    send("echo F2_GUEST_SHUTDOWN; shutdown -v")
+    until("F2_GUEST_SHUTDOWN",start,10)
+    cutoff=time.monotonic()+60
+    while proc.poll() is None and time.monotonic()<cutoff:
+     try: pump()
+     except RuntimeError:
+      if proc.poll()!=0: raise
+    if proc.poll()!=0: raise RuntimeError('missing clean guest-requested QEMU exit')
+    r['status']='GUEST_SHUTDOWN'
+    result.update(status='DONE',output=bytes(serial[start:]).decode(errors='replace'))
    elif req['kind']=='transfer':
     data=Path(req['source']).read_bytes();assert hashlib.sha256(data).hexdigest()==req['sha256'];target=req['target'];assert re.fullmatch(r'/[A-Za-z0-9_./-]+',target)
     marker='EDU_COPY_INIT_'+ident;start=len(serial);send(': > '+target+'; echo '+marker);until(marker,start,20)
@@ -84,7 +96,7 @@ try:
    else:raise ValueError('unknown command kind')
   except Exception as e:result.update(status='FAIL',error=repr(e));r['status']='COMMAND_FAILURE';r['error']=repr(e)
   result['ended']=time.time();(control/(ident+'.result.tmp')).write_text(json.dumps(result,indent=2)+'\n');(control/(ident+'.result.tmp')).replace(control/(ident+'.result.json'));r['commands'].append({k:v for k,v in result.items() if k!='output'});job.rename(job.with_suffix('.done'));print('COMMAND '+ident+' '+result['status'],flush=True)
-  if result['status']=='FAIL':break
+  if result['status']=='FAIL' or r['status']=='GUEST_SHUTDOWN':break
 except Exception as e:r['status']='FAIL';r['error']=repr(e)
 finally:
  if proc and proc.poll() is None:

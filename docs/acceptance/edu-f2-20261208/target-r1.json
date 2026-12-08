@@ -1,0 +1,54 @@
+{
+  "build_receipt_sha256": "8e6a330db01cf6e5babbbace7197a9cd40a005ca4e61609381dce8baec88d430",
+  "caps": {
+    "cpu.max": "100000 100000",
+    "memory.max": "2147483648",
+    "memory.swap.max": "0"
+  },
+  "dma_irq_demonstrated": false,
+  "elf_executions": 0,
+  "elf_transfers": 0,
+  "evidence_sha256": {
+    "mkdir.result.json": "04d2261437d415a082d7e357cf4570e29060893e85d29754ad90dba8639264d1",
+    "owner-final.json": "c55484cabb4e0d68071f446ea1e393bed2ceb3b7c5ac0e2def1295187372e07c",
+    "owner-start.json": "90ee8a878a42b34078ed0638e0c94ce136169a22c6c5e242dbac25186879433a"
+  },
+  "expected_pattern": "F2_TARGET QNX .*x86_64",
+  "guest_initiated_shutdown": false,
+  "guest_nic": "none",
+  "guest_ram_mib": 512,
+  "guest_vcpus": 1,
+  "kind": "edu-f2-stock-target-attempt-v1",
+  "lease_reacquired_for_postrun_census": true,
+  "memory_samples": 27,
+  "native_f2_accepted": false,
+  "nice": 15,
+  "observed": "F2_TARGET QNX 8.0.0 x86pc",
+  "owner_status": "REQUESTED_STOP",
+  "peak_cgroup_bytes": 327720960,
+  "qemu_processes_after_run": 0,
+  "qemu_rc": 0,
+  "raw_serial_sha256": "e4c49fc2e4f499d2a7b58a0fbf671d197ca522839804b9fd89e651f9f3cdd8c2",
+  "run_date_utc": "2026-12-08",
+  "sdk_launch_attempts": 1,
+  "sdk_restarted": false,
+  "source_commit": "a36046e5cc17e13f44996a9a63485837d0649078",
+  "stage": "stock boot and target identity, before ELF transfer",
+  "status": "BLOCKED_TARGET_IDENTITY_ORACLE",
+  "stock_sha256": {
+    "disk-qemu": "0aee00c281f8eeb5b02c66555ed9517e317bb1503002a19dbf2b0155de336532",
+    "disk-qemu.vmdk": "1d01efe9cc8d4a418416d50fac0b2dc8f12100ac2912a1418286e1169528576e",
+    "ifs.bin": "68bbe1b49a9b723c09d152773ee323ec6ab576eb29de933bfe3f08fdae21c753",
+    "options": "340ec003fd11044e6eea2d2e39eae00f024bfc483b70dc05cb1cc239a06665f5",
+    "qemu_options": "f72b3d8f85b7f82f03c8572d10369a212ef87dfd322c0cc882ed441261d770df"
+  },
+  "stock_unchanged": true,
+  "stopped_reaped": true,
+  "target_boots": 1,
+  "target_retries": 0,
+  "tcg_cache_mib": 256,
+  "test_harness_sha256": {
+    "scripts/stock_console.py": "f84d07873bf4085e7257f57f3d82ce107bb565d8babcac1f8513c18465bd5e67",
+    "tools/edu_f2_target.py": "8b9900f0fa6ac2effbf060e45eb0013c3052f0c2082e023db6bd612f5d3825ca"
+  }
+}

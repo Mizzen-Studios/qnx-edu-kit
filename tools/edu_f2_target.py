@@ -1,0 +1,222 @@
+"""Stock-console observations for the F2 factorial IRQ path (not DMA)."""
+import argparse
+import hashlib
+import json
+import os
+import shutil
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+
+from edu_f2_native import PIN, SOURCES, BINARIES, digest, verify_elf
+from edu_offline_sdk import verify_stop
+from edu_split import ROOT, CAPS, SplitHost
+import learner_stock as stock
+
+DIR = "/data/edu-f2"
+DRIVER = DIR + "/edu_async"
+CLIENT = DIR + "/edu_async_client"
+
+
+def rows(output):
+    return output.replace("\r", "").splitlines()
+
+
+def require(output, *patterns):
+    for pattern in patterns:
+        if not any(re.fullmatch(pattern, line) for line in rows(output)):
+            raise ValueError("missing native oracle: " + pattern)
+
+
+def sense(request, name, text, seconds=30):
+    marker = "F2_DONE_" + name
+    return request(name, kind="send", text=text + "; echo " + marker,
+                   marker=marker, timeout=seconds)["output"]
+
+
+def attach(request, lesson=False):
+    label = "trap-start" if lesson else "normal-start"
+    opt = " --lesson-missing-reply" if lesson else ""
+    result = sense(request, label,
+                  f'cd {DIR}; if test ! -e /dev/edu; then echo F2_PATH_FREE; '
+                  f'{DRIVER} --pci-line{opt} > driver.log 2>&1 & driver=$!; '
+                  'echo "F2_DRIVER=$driver"; waitfor /dev/edu 5; '
+                  'sleep 1; kill -0 "$driver"; echo F2_ALIVE=$?; '
+                   'pidin -p "$driver" threads; cat driver.log; fi')
+    require(result, "F2_PATH_FREE", r"F2_DRIVER=[1-9][0-9]*", "F2_ALIVE=0",
+            "EDU IRQ metadata api=10 config=11 pin=1 mode=pci-line",
+            "EDU ASYNC ready irq=11 capacity=8")
+    pid = next(line.split("=")[1] for line in rows(result) if re.fullmatch(r"F2_DRIVER=[1-9][0-9]*", line))
+    require(result, rf"\s*{pid}\s+1\s+.*edu_async.*",
+            rf"\s*{pid}\s+2\s+.*edu_async.*")
+
+
+def detach(request, name):
+    require(sense(request, name, 'kill "$driver"; wait "$driver"; echo F2_DRIVER_WAIT=$?; '
+                  'if test ! -e /dev/edu; then echo F2_PATH_RELEASED; fi'),
+            r"F2_DRIVER_WAIT=(271|143|15)", "F2_PATH_RELEASED")
+
+
+def exercise(request):
+    attach(request)
+    require(sense(request, "normal",
+                  f'{CLIENT} 10 3628800; echo F2_FIRST_RC=$?; '
+                  f'{CLIENT} 8 40320; echo F2_SECOND_RC=$?; cat driver.log'),
+            "F2_FIRST_RC=0", "F2_SECOND_RC=0",
+            "EDU CLIENT result=3628800 input=10 write_bytes=3",
+            "EDU CLIENT result=40320 input=8 write_bytes=2",
+            "EDU ASYNC IRQ pulse seq=1 result=3628800 ack=00000000",
+            "EDU ASYNC IRQ pulse seq=2 result=40320 ack=00000000")
+    detach(request, "normal-stop")
+    attach(request, lesson=True)
+    # Separate background watcher observes the foreground serial client's
+    # blocked thread and an independent dispatch read. The watcher never
+    # supplies the success signal: only the serial ETX below may do that.
+    command = (
+        f'( sleep 1; cat driver.log; cat trap.log; '
+        'set -- $(cat trap.log); case "$4" in pid=[1-9]*) t=${4#pid=};; *) exit 1;; esac; '
+        'case "$t" in *[!0-9]*) exit 1;; esac; '
+        'pidin -p "$t" threads; cat /dev/edu; echo F2_PRE_READ_RC=$?; '
+        'echo F2_FOREGROUND_OBSERVED; sleep 12; '
+        'if kill -0 "$t" 2>/dev/null; then echo F2_WATCHDOG; kill "$t"; fi ) & watcher=$!; '
+        f'{CLIENT} 10 EINTR > trap.log 2>&1; echo F2_FOREGROUND_RC=$?; cat trap.log; echo F2_TRAP_DONE')
+    observed = request("trap-observe", kind="send", text=command,
+                       marker="F2_FOREGROUND_OBSERVED", timeout=8)["output"]
+    require(observed, "EDU ASYNC trap missing MsgReply seq=1 result=3628800 ack=00000000",
+            r"EDU CLIENT waiting pid=[1-9][0-9]* input=10", r"\s*[1-9][0-9]*\s+1\s+.*edu_async_client.*\bREPLY\b.*",
+            r"F2_PRE_READ_RC=[1-9][0-9]*")
+    # Stock serial sends a literal terminal interrupt, never kill -INT.
+    output = request("trap-interrupt", kind="send", text="\x03",
+                     marker="F2_TRAP_DONE", timeout=5)["output"]
+    require(output, "F2_FOREGROUND_RC=0", "EDU CLIENT EINTR input=10")
+    require(sense(request, "recover",
+                  f'{CLIENT} 10 3628800; echo F2_RECOVERY_RC=$?; '
+                  'wait "$watcher"; echo F2_WATCHER_RC=$?; cat driver.log'),
+            "F2_RECOVERY_RC=0", "F2_WATCHER_RC=0", "EDU ASYNC unblock active=1 held=1",
+            "EDU ASYNC IRQ pulse seq=2 result=3628800 ack=00000000")
+    detach(request, "trap-stop")
+
+
+def boot(host, fd, shared, elf_hashes):
+    host.idle()
+    control = host.work / "native-control"
+    queue = control / "queue"
+    queue.mkdir(parents=True)
+    serial = control / "serial.private"
+    deadline = time.monotonic() + 900
+    env = dict(os.environ, EDU_STOCK_LEASE_FD=str(fd))
+    command = ["systemd-run", "--user", "--scope", "--quiet", "-p", "CPUQuota=100%",
+               "-p", "MemoryMax=2G", "-p", "MemorySwapMax=0", "nice", "-n", "15",
+               sys.executable, str(ROOT / "scripts/stock_console.py"), "--stock", str(host.pinned),
+               "--overlay", str(control / "state.qcow2"), "--control", str(control), "--timeout", "900"]
+
+    def wait_for(predicate):
+        while not predicate():
+            if proc.poll() is not None or time.monotonic() >= deadline:
+                raise ValueError("native owner exited/expired; do not retry")
+            time.sleep(.1)
+
+    def request(name, **data):
+        staged = queue / (name + ".tmp")
+        stock.save(staged, data)
+        staged.rename(queue / (name + ".json"))
+        result = control / (name + ".result.json")
+        wait_for(result.is_file)
+        item = json.loads(result.read_text())
+        if item["status"] != "DONE":
+            raise ValueError("native owner command failed: " + name)
+        return item
+
+    with (control / "controller.private.log").open("w") as log:
+        proc = subprocess.Popen(command, env=env, pass_fds=(fd,), stdout=log, stderr=subprocess.STDOUT)
+        try:
+            wait_for(lambda: serial.is_file() and b"Startup complete" in serial.read_bytes())
+            require(sense(request, "mkdir",
+                          f'mkdir {DIR}; echo F2_DIR_RC=$?; stty -echo; '
+                          'echo "F2_TARGET $(uname -s) $(uname -r) $(uname -m)"'),
+                    "F2_DIR_RC=0", r"F2_TARGET QNX .*x86_64")
+            for name, digest in elf_hashes.items():
+                target = DIR + "/" + name
+                request(name + "-transfer", kind="transfer", source=str(shared / name),
+                        sha256=digest, target=target)
+                request(name + "-readback", kind="send",
+                        text=f"echo STOCK_BYTES_BEGIN; od -An -v -tx1 {target}; echo STOCK_BYTES_END",
+                        marker="STOCK_BYTES_END", timeout=75)
+                if not stock.byte_check(control, {"binary_sha256": digest}, name + "-readback"):
+                    raise ValueError("serial ELF verification failed; do not execute " + name)
+            require(sense(request, "chmod", f"chmod 700 {DRIVER} {CLIENT}; echo F2_CHMOD=$?"),
+                    "F2_CHMOD=0")
+            exercise(request)
+            request("shutdown", kind="guest-shutdown")
+        finally:
+            (control / "STOP").write_text("end owned F2 console\n")
+            proc.wait(timeout=max(35, deadline - time.monotonic() + 40))
+    owner = json.loads((control / "owner-final.json").read_text())
+    pins = {k: v for k, v in stock.PINS.items() if k != "disk-qemu.vmdk"}
+    if (proc.returncode != 0 or owner.get("qemu_rc") != 0 or not owner.get("stopped_reaped")
+            or owner.get("status") != "GUEST_SHUTDOWN" or owner.get("nice") != 15
+            or owner.get("caps") != CAPS or owner.get("stock_hashes") != pins
+            or owner.get("stock_base_hashes_after") != pins
+            or owner.get("base_drive_sha256") != stock.PINS["disk-qemu.vmdk"]
+            or owner.get("raw_serial_sha256") != hashlib.sha256(serial.read_bytes()).hexdigest()):
+        raise ValueError("native owner custody check failed")
+    stock.stock_inputs(host.pinned)
+    host.idle()
+    return owner
+
+
+def bound_build(host):
+    build = json.loads((host.work / "f2-build.json").read_text())
+    if (build["status"], build["source_commit"], build["sdk_launch_attempts"],
+            build["target_boots"], build["stock_sha256"]) != ("BUILD_PASS", PIN, 1, 0, stock.PINS):
+        raise ValueError("build receipt failed admission")
+    cases = list(host.work.glob("sdk-*/control/BOOT_STARTED"))
+    if len(cases) != 1:
+        raise ValueError("expected exactly one consumed SDK attempt")
+    case = cases[0].parent.parent
+    shared = case / "build"
+    if build["offline_sdk"] != dict(verify_stop(case, 0, CAPS), build_job_rc=0):
+        raise ValueError("offline SDK evidence does not match build receipt")
+    sources = {name: subprocess.check_output(
+        ["git", "show", PIN + ":native/" + name], cwd=ROOT) for name in SOURCES}
+    if (build["source_sha256"] != {n: digest(b) for n, b in sources.items()}
+            or any((shared / n).read_bytes() != b or (ROOT / "native" / n).read_bytes() != b
+                   for n, b in sources.items())):
+        raise ValueError("source binding mismatch")
+    if build["elf_sha256"] != {n: verify_elf((shared / n).read_bytes()) for n in BINARIES}:
+        raise ValueError("build ELF binding mismatch")
+    return build, shared
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--work", type=Path, required=True)
+    parser.add_argument("--pinned", type=Path, required=True)
+    parser.add_argument("--execute-target", action="store_true")
+    args = parser.parse_args()
+    host = SplitHost(args.work.resolve(), args.pinned)
+    host.idle()
+    if (host.work / "native-control").exists():
+        raise ValueError("target control already exists: no retry")
+    build, shared = bound_build(host)
+    if not args.execute_target:
+        print("F2 target pins verified; no lease or boot")
+        return
+    with host.slot() as fd:
+        available = next(int(line.split()[1]) for line in Path("/proc/meminfo").read_text().splitlines()
+                         if line.startswith("MemAvailable:"))
+        if available * 1024 < 2147483648 + 67108864:
+            raise ValueError("insufficient actual host memory headroom")
+        if any(shutil.which(cmd) is None for cmd in ("qemu-system-x86_64", "qemu-img", "systemd-run", "nice")):
+            raise ValueError("missing required capped target launcher")
+        if sys.flags.optimize or os.getenv("PYTHONOPTIMIZE", "") not in ("", "0"):
+            raise ValueError("stock owner requires assertions")
+        stock.stock_inputs(host.pinned)
+        build, shared = bound_build(host)
+        boot(host, fd, shared, build["elf_sha256"])
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,40 @@
+{
+  "elf_sha256": {
+    "edu_async": "8db0e84b1d833af453aac6321efb941180e48992a97cc81ce77b74f78e684e01",
+    "edu_async_client": "54a0fad3b6e8642bb5abaeb3c20fa4e79f40d71574186330f991f509caf95f2f"
+  },
+  "kind": "edu-f2-pinned-offline-build-v1",
+  "offline_sdk": {
+    "build_job_rc": 0,
+    "controller_rc": 0,
+    "kind": "edu-f1-offline-sdk-v1",
+    "nic": "none",
+    "owner_rc": 0,
+    "qemu_rc": 0,
+    "sha256": {
+      "control/sdk-owner.json": "e684134d0ad795b843609b41dc41d93243978154e624c295893d81a1cf3fe8de",
+      "exit.json": "0002a44099c9d01ae39acb9ec96952ad5e288495cc4d753cefec4189f7f7f4a5",
+      "guest-shutdown.json": "177190988c3315e0dccd5adde38df7b4896372ec274984e6ddd79afdbff01499",
+      "launch.json": "d31c73dafef88cac3481b5974a533ddd966f951f6af2f84788ed039443757b58"
+    },
+    "stop_rc": 0
+  },
+  "private_build_receipt_sha256": "99b13d71a7cb2751ec729c0ffba1833e7bb59abc8960c5c956be221142c46371",
+  "run_date_utc": "2026-12-08",
+  "sdk_launch_attempts": 1,
+  "source_commit": "a36046e5cc17e13f44996a9a63485837d0649078",
+  "source_sha256": {
+    "edu_async.c": "be372c85c29a8d4f29d4b6e85922b293f9804404b64a2b470d321345a06b2445",
+    "edu_async_client.c": "68bf878c85b13f68921a4153aeea014f5d521e29bdaeee0c73ca8c7ec1b5a7af",
+    "edu_async_queue.h": "b28ac10e982cb4d7c64ef5703701835f5ae8220274ead687e0a2223b57872952"
+  },
+  "status": "BUILD_PASS",
+  "stock_sha256": {
+    "disk-qemu": "0aee00c281f8eeb5b02c66555ed9517e317bb1503002a19dbf2b0155de336532",
+    "disk-qemu.vmdk": "1d01efe9cc8d4a418416d50fac0b2dc8f12100ac2912a1418286e1169528576e",
+    "ifs.bin": "68bbe1b49a9b723c09d152773ee323ec6ab576eb29de933bfe3f08fdae21c753",
+    "options": "340ec003fd11044e6eea2d2e39eae00f024bfc483b70dc05cb1cc239a06665f5",
+    "qemu_options": "f72b3d8f85b7f82f03c8572d10369a212ef87dfd322c0cc882ed441261d770df"
+  },
+  "target_boots": 0
+}
