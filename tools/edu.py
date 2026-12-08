@@ -63,6 +63,7 @@ def main():
             command.add_argument("--source", type=Path, required=True)
     batch = cmds.add_parser("accept-f1", help="operator-approved split-host acceptance batch")
     batch.add_argument("--execute", action="store_true", help="actually acquire the shared lease and launch guests")
+    batch.add_argument("--shared-boot", action="store_true", help="prebuild three ELFs and run them in one shared target boot")
     args = parser.parse_args()
     env = os.environ.get("EDU_SDP_ENV")
     work = lab.external(args.work) if args.work else None

@@ -44,8 +44,8 @@ def verify_inputs(source,bundle,stage):
         if p.is_symlink() or lab.sha(p)!=m[k]: raise ValueError('stock build binding mismatch: '+k)
     return m
 
-def byte_check(control,m):
-    p=Path(control)/'003-readback.result.json'
+def byte_check(control,m,request='003-readback'):
+    p=Path(control)/(request+'.result.json')
     if not p.exists(): return False
     r=json.loads(p.read_text());s=r.get('output','').replace(chr(13),'')
     try: data=bytes.fromhex(s.split('STOCK_BYTES_BEGIN'+chr(10),1)[1].split('STOCK_BYTES_END',1)[0])

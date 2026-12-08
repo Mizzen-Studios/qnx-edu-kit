@@ -59,3 +59,23 @@ Keep owner/queue logs, source/build hashes and all three native result bundles
 private. Report an exact dated commit and sanitized excerpts only after review;
 raw transfer logs and SDK artifacts must never be committed. Batch host tests
 and preflight are not native acceptance.
+
+### Optional one-boot F1 lane
+
+Append `--shared-boot` to the preview (still no lease or launch). With parent
+admission, the same execution prerequisites apply, including the canonical
+lock and a fresh private case. This lane uses **one existing SDK session and
+one target boot**. It prebuilds three separate ELFs with distinct slog2 set
+names, reaps the SDK, transfers each ELF privately, and checks its exact byte
+readback before executing it. The corrected ELF is not transferred until
+the wrong attempt shows only the expected readback failure with application
+exit zero; step6 is not transferred until corrected PASS. No retry.
+
+Each phase has its own observation, source/object/ELF hashes and serial command
+result. Final acceptance additionally requires the shared owner receipt,
+unchanged pinned stock, serial digest and reaping. A failed or interrupted
+batch can leave partial observations but has no final PASS. This is not a
+fresh boot per phase or a correction built after failure; the strict lane
+and historical evidence remain separate. Native status: NOT_RUN. Requires
+review of the exact commit, an idle existing capped controller and queue,
+2 GiB plus 64 MiB of available host memory, and an approved exclusive slot.

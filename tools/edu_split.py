@@ -62,7 +62,7 @@ class SplitHost:
         finally:
             os.close(fd)
 
-    def build(self, requests, fd):
+    def build(self, requests, fd, *, prebuild=False):
         self.idle()
         available_kib = next(int(line.split()[1]) for line in
                              Path("/proc/meminfo").read_text().splitlines()
@@ -85,12 +85,13 @@ class SplitHost:
         results = []
         for stage, source in requests:
             source = source.resolve(strict=True)
-            snapshot = shared / (stage + ".c")
+            key = source.stem if prebuild else stage
+            snapshot = shared / (key + ".c")
             shutil.copyfile(source, snapshot)
-            out = shared / stage
+            out = shared / key
             lines.append(shlex.join(["runuser", "-u", "qnx", "--", "env", "HOME=/home/qnx", "python3",
                                      str(g / "learner_stock.py"), "build", "--stage", stage,
-                                     "--source", str(g / snapshot.name), "--out", str(g / stage),
+                                     "--source", str(g / snapshot.name), "--out", str(g / key),
                                      "--sdp-env", self.guest_env]))
             results.append((stage, source, out))
         job = case / "job.sh"
@@ -124,7 +125,9 @@ class SplitHost:
             manifest = stock.verify_inputs(source, out, stage)
             if manifest["build_driver_sha256"] != lab.sha(ROOT / "scripts/learner_stock.py"):
                 raise ValueError("guest build driver binding mismatch")
-            stock.save(self.work / (stage + ".json"), {"source": str(source), "attempt": str(out)})
+            if not prebuild:
+                stock.save(self.work / (stage + ".json"), {"source": str(source), "attempt": str(out)})
+        return results
 
     def current(self, stage):
         state = json.loads((self.work / (stage + ".json")).read_text())
@@ -215,6 +218,13 @@ def dispatch(args, work):
     if args.action == "accept-f1":
         if work.exists():
             raise ValueError("batch requires a new private case")
+        if args.shared_boot:
+            if args.execute:
+                from edu_shared_boot import batch
+                batch(host)
+            else:
+                print("PLAN ONLY: one SDK prebuild and one shared target boot under one canonical lease; wrong → corrected → step6; no retry")
+            return 0
         if not args.execute:
             print("PLAN ONLY: one canonical lease; SDK wrong build → reap → wrong step3;"
                   " SDK correct + step6 builds → reap → correct step3 → step6; no retry")

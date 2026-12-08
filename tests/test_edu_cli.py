@@ -120,3 +120,50 @@ class SplitHostCLI(unittest.TestCase):
                 with self.assertRaises(ValueError), host.slot():
                     self.fail("unsafe slot entered")
                 acquire.assert_not_called()
+
+
+class SharedBootCLI(unittest.TestCase):
+    def test_plan_reports_one_boot_without_dispatch(self):
+        import edu_split
+        with tempfile.TemporaryDirectory() as parent:
+            work = Path(parent) / "fresh"
+            with patch.object(edu_split, "SplitHost"), \
+                 patch("edu_shared_boot.batch") as batch, \
+                 patch.object(sys, "argv", ["edu.py", "--adapter", "split-host",
+                                            "--pinned", parent, "--work", str(work),
+                                            "accept-f1", "--shared-boot"]):
+                self.assertEqual(edu.main(), 0)
+                batch.assert_not_called()
+                self.assertFalse(work.exists())
+
+    def test_prebuild_single_pass_and_independent_slog_names(self):
+        from contextlib import nullcontext
+        from types import SimpleNamespace
+        import edu_shared_boot as shared
+        with tempfile.TemporaryDirectory() as parent:
+            work = Path(parent) / "new"
+            host = SimpleNamespace(work=work, pinned=Path(parent), slot=lambda: nullcontext(9))
+            with patch("edu_shared_boot.subprocess.check_output", side_effect=["sha", b""]), \
+                 patch.object(shared, "target", return_value={"kind": "result"}) as target, \
+                 patch("edu_split.SplitHost.build") as build:
+                host.build = build
+                shared.batch(host)
+                build.assert_called_once()
+                targets, fd = build.call_args.args
+                self.assertEqual(fd, 9)
+                self.assertEqual(build.call_args.kwargs, {"prebuild": True})
+                for (phase, stage, name), (built_stage, path) in zip(shared.PHASES, targets):
+                    self.assertEqual((built_stage, path.stem), (stage, phase))
+                    self.assertIn(f'"{name}"'.encode(), path.read_bytes())
+                target.assert_called_once()
+                self.assertEqual(json.loads((work / "shared-batch.json").read_text())["status"], "PASS")
+
+    def test_wrong_gate_requires_exact_readback_and_serial(self):
+        import edu_shared_boot as shared
+        correct = "LEARNER_MMIO id=010000ed write=12345678 read=edcba987"
+        with patch.object(shared.lab, "oracle", return_value={"device_readback": False, "exit_zero": True}), \
+             patch.object(shared.stock, "byte_check", return_value=True) as serial:
+            self.assertTrue(shared.check_phase("wrong", "step3", shared.WRONG_ROW, {}, None)[1])
+            self.assertFalse(shared.check_phase("wrong", "step3", correct, {}, None)[1])
+            serial.return_value = False
+            self.assertFalse(shared.check_phase("wrong", "step3", shared.WRONG_ROW, {}, None)[1])
