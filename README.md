@@ -2,6 +2,13 @@
 
 A learner-owned PCI-to-/dev/edu lab: wrong edit FAIL despite application exit 0 → corrected PASS → write 10 / read 3628800. [Watch the demo](https://youtu.be/hI8-QtwMg8A).
 
+## Requirements
+
+- **QNX SDK:** QNX SDP 8.0 (free non-commercial licence).
+- **Target:** QEMU x86_64 guest; no physical target hardware required.
+- **Toolchain:** SDP 8.0 C/C++ toolchain (`qcc` / `q++`); the documented native C build uses `qcc`. Python 3, POSIX shell and GNU make for host checks.
+- **Build and run:** Follow the [full build and run instructions](docs/learner-route.md).
+
 ## Try the QNX trap checker — HOST ONLY
 
 [Open the five-step worksheet](docs/site/codelab/qnx-traps/index.html): messages, pulses, finite resource-manager reads, abilities and the exit-zero trap. Per-step diagnosis and fixes, no SDK. **Native validation NOT_RUN.** [Codelab and CLI](codelab/qnx-traps/qnx-traps.md).
