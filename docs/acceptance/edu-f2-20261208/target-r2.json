@@ -1,0 +1,63 @@
+{
+  "build_receipt_sha256": "99b13d71a7cb2751ec729c0ffba1833e7bb59abc8960c5c956be221142c46371",
+  "caps": {
+    "cpu.max": "100000 100000",
+    "memory.max": "2147483648",
+    "memory.swap.max": "0"
+  },
+  "dma_irq_demonstrated": false,
+  "elf_executions": 0,
+  "elf_readbacks_verified": 1,
+  "elf_sha256": {
+    "edu_async": "8db0e84b1d833af453aac6321efb941180e48992a97cc81ce77b74f78e684e01",
+    "edu_async_client": "54a0fad3b6e8642bb5abaeb3c20fa4e79f40d71574186330f991f509caf95f2f"
+  },
+  "elf_transfers_completed": 1,
+  "evidence_sha256": {
+    "controller.private.log": "cf84414a083c3d3b7105fa44808eb89a53bfdc86fa11e2e281e41b64ad54cf64",
+    "edu_async-readback.result.json": "3a7af5a5cf6c7c06ce58fea60cc1669225f6cda2fd9633de3c1486f9db71e3d4",
+    "edu_async-transfer.result.json": "78aae395faed349baa87e48a7b99aec1ba34f312d521a47465e5ec5a6007998f",
+    "memory.jsonl": "af6d057b4161fa4c4e606b7a07fd3abccbf2eb18229d8ea1afa72ce9c6b76fdd",
+    "mkdir.result.json": "3888df1cf75039215a28b2ec04a5606c25ccafb1eec0e54962bb6dabe7fd0764",
+    "owner-start.json": "18db558dedfdd3f58cb0054d74aa3fad962889d31ebcfae91c01f483e09bd454",
+    "serial.private": "eb5cf58fd18fcbb94a29982bc1de03c0b79a94f13f99fafff9fba95aa0c21d59"
+  },
+  "further_target_retries": 0,
+  "guest_initiated_shutdown": false,
+  "guest_nic": "none",
+  "guest_ram_mib": 512,
+  "guest_vcpus": 1,
+  "kind": "edu-f2-stock-target-attempt-v1",
+  "last_client_transfer_progress_offset": 36864,
+  "lease_reacquired_for_postrun_census": true,
+  "memory_samples": 589,
+  "native_f2_accepted": false,
+  "nice": 15,
+  "observed": "F2_TARGET QNX 8.0.0 x86pc",
+  "owner_final_present": false,
+  "peak_sampled_cgroup_bytes": 532434944,
+  "prior_sdk_launch_attempts": 1,
+  "qemu_processes_after_run": 0,
+  "qemu_rc": null,
+  "run_date_utc": "2026-12-08",
+  "sdk_launch_attempts_this_retry": 0,
+  "sdk_queue_clear": true,
+  "source_commit": "a36046e5cc17e13f44996a9a63485837d0649078",
+  "status": "BLOCKED_HOST_TOOL_TIMEOUT_DURING_SERIAL_TRANSFER",
+  "stock_sha256": {
+    "disk-qemu": "0aee00c281f8eeb5b02c66555ed9517e317bb1503002a19dbf2b0155de336532",
+    "disk-qemu.vmdk": "1d01efe9cc8d4a418416d50fac0b2dc8f12100ac2912a1418286e1169528576e",
+    "ifs.bin": "68bbe1b49a9b723c09d152773ee323ec6ab576eb29de933bfe3f08fdae21c753",
+    "options": "340ec003fd11044e6eea2d2e39eae00f024bfc483b70dc05cb1cc239a06665f5",
+    "qemu_options": "f72b3d8f85b7f82f03c8572d10369a212ef87dfd322c0cc882ed441261d770df"
+  },
+  "stock_unchanged": true,
+  "stopped_reaped_by_owner": null,
+  "target_boots": 1,
+  "target_harness_commit": "264fd10d26e9d016a179ab92e54639d31c128b3e",
+  "tcg_cache_mib": 256,
+  "test_harness_sha256": {
+    "scripts/stock_console.py": "f84d07873bf4085e7257f57f3d82ce107bb565d8babcac1f8513c18465bd5e67",
+    "tools/edu_f2_target.py": "ca6509672b4d85367a912709a0d62daf529a8550fa81b061a7ce78f66c28ee89"
+  }
+}
