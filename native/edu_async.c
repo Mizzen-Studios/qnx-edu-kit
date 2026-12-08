@@ -260,7 +260,9 @@ static int completion_pulse(message_context_t *ctp, int code, unsigned flags,
 
 static int edu_unblock(resmgr_context_t *ctp, io_pulse_t *msg, iofunc_ocb_t *base)
 {
-    int rcvid = msg->pulse.value.sival_int;
+    int status = iofunc_unblock_default(ctp, msg, base);
+    if (status != _RESMGR_DEFAULT) return status;
+    int rcvid = ctp->rcvid;
     for (size_t i = 0; i < queue.count; ++i) {
         const struct edu_request *req = &queue.slots[i];
         struct _msg_info info;
@@ -278,7 +280,7 @@ static int edu_unblock(resmgr_context_t *ctp, io_pulse_t *msg, iofunc_ocb_t *bas
             return _RESMGR_NOREPLY;
         }
     }
-    return iofunc_unblock_default(ctp, msg, base);
+    return _RESMGR_NOREPLY;
 }
 
 /* Exactly one complete command per write: 1-2 ASCII digits, optional LF.

@@ -18,3 +18,12 @@ class EduAsyncQueue(unittest.TestCase):
                 check=True, timeout=30,
             )
             subprocess.run([str(exe)], check=True, timeout=5)
+
+    def test_posix_observer_compiles(self):
+        source = Path(__file__).resolve().parents[1] / "native" / "edu_async_client.c"
+        subprocess.run(
+            [*shlex.split(os.environ.get("CC", "cc")), "-std=c11",
+             "-Wall", "-Wextra", "-Werror", "-pedantic", "-fsyntax-only",
+             str(source)],
+            check=True, timeout=30,
+        )

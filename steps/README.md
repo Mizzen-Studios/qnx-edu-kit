@@ -24,3 +24,9 @@ hashes, effective caps, fresh raw serial and exit status. Run one exclusive
 guest at a time under the canonical caps: HOST2GiB/CPU100%/nice15/TCG256/reserve64/swap0; SDK1GiB or native512MiB, each1vCPU. No SDK/binaries in git.
 Step6 stays in dispatch:collect functional output before stopping its owned
 process. Starter TODO exits must never be relabelled as native PASS.
+
+## Optional F2 extension — native acceptance pending
+
+[Step 7: separate IST and queued writes](step7/README.md) and
+[Step 8: missing reply and Ctrl-C](step8/README.md) are host-stage lessons,
+not a change to the six reference snapshots or their evidence.
