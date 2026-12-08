@@ -1,0 +1,25 @@
+{
+  "date_utc": "2026-12-08",
+  "reviewed_source": "33d73d877e0e45cd238555036eb89342478da40c",
+  "lane": "split-host shared boot",
+  "status": "BLOCKED_PRELAUNCH",
+  "lease_acquired_for_preflight": true,
+  "lease_free_after_preflight": true,
+  "qemu_processes_before_and_after": 0,
+  "pending_sdk_jobs": 0,
+  "historical_running_markers_without_rc_preserved": 12,
+  "host_headroom_preflight_above_2gib_plus_64mib": true,
+  "pinned_stock_hashes_verified_by_preview": true,
+  "comparable_sdk_runs": {
+    "canopy": {"readiness_budget_seconds": 240, "ready_after_seconds_approx": 261, "compile": "NOT_RUN", "owner_exit": 143},
+    "hostshare": {"readiness_budget_seconds": 540, "ready_after_seconds": 247, "compile_rc": 0, "shutdown_deadline_seconds": 75, "shutdown_rc": 124, "owner_exit": 143}
+  },
+  "review": {
+    "edu_sdk_readiness_budget_seconds": 600,
+    "normal_sdk_controller_nic": "user networking, not offline",
+    "comparable_offline_launchers": "task-private; not drop-in controllers for the pinned EDU adapter, which resolves the shared queue and also monitors the QEMU PID relative to the controller",
+    "shutdown_control": "The stock SDK owner ends the readiness loop after the stop request and bounds the stop command at 150 seconds, but the adapter does not independently gate stop_rc or stop_error. The comparable HostShare teardown did not pass; do not treat an empty census alone as a verified SDK stop."
+  },
+  "slots": {"sdk_launched": 0, "target_launched": 0},
+  "observations": {"wrong_fail_app_exit_0": "NOT_RUN", "corrected_pass": "NOT_RUN", "dev_edu_10_to_3628800": "NOT_RUN"}
+}
