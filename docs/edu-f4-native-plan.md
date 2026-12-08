@@ -56,7 +56,7 @@ retry or wider ability grant.
    that matches the EDU ID. The same mapping request for the next page of
    the **same BAR** must fail with observed numeric `EPERM`; no read is
    performed on the denied page. An unexpectedly successful mapping is
-   unmapped and fails the run. At `EDU F4 OBSERVE`, capture `pidin -p PID user`
+   unmapped and fails the run. At `EDU F4 OBSERVE`, capture `pidin -p PID -f '%I %W %X'`
    for the owned PID during the five-second observation window and require
    the intended non-root identity. Require exit 0, node gone, and process
    reaped. Missing pidin evidence or forced termination is not a pass.
