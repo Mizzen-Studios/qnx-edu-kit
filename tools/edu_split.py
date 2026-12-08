@@ -48,9 +48,13 @@ class SplitHost:
     def slot(self):
         if os.environ.get("EDU_SPLIT_APPROVED") != "1":
             raise ValueError("native work requires operator review and EDU_SPLIT_APPROVED=1")
-        if lease.inherited() is not None or os.environ.get("EDU_STOCK_LOCAL_LOCK"):
-            raise ValueError("split-host owns the canonical lock; remove lock overrides")
-        fd = lease.acquire()
+        if os.environ.get("EDU_LEASE_PATH") != str(lease.LOCK):
+            raise ValueError(f"split-host execution requires EDU_LEASE_PATH={lease.LOCK}")
+        if os.environ.get("EDU_STOCK_LEASE_FD") is not None or os.environ.get("EDU_STOCK_LOCAL_LOCK") is not None:
+            raise ValueError("split-host owns the canonical lock; remove inherited lease and lock overrides")
+        if lease.LOCK.resolve(strict=True) != lease.LOCK or not lease.LOCK.is_file():
+            raise ValueError("canonical lease must already exist as a regular, non-symlink file")
+        fd = lease.acquire(lease.LOCK)
         try:
             self.idle()
             yield fd

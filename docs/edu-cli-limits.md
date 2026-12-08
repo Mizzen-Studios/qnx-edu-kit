@@ -41,7 +41,10 @@ python3 tools/edu.py --adapter split-host --pinned "$EDU_STOCK" \
 ```
 
 After the operator reviews the exact commit and grants an exclusive slot,
-prefix the same command with `EDU_SPLIT_APPROVED=1` and append `--execute`.
+prefix the same command with `EDU_SPLIT_APPROVED=1` and
+`EDU_LEASE_PATH=/home/ubuntu/qnx-host/native-test.lock`, and append `--execute`.
+The canonical lock must already exist; alternate paths and inherited locks
+are refused.
 Do not wrap it in another lease. One canonical lock covers two sequential
 SDK sessions and three fresh target boots. Wait for SDK reaping and an
 empty queue before each native phase. Use the checked-in original C examples

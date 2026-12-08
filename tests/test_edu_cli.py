@@ -107,3 +107,16 @@ class SplitHostCLI(unittest.TestCase):
             r.with_suffix(".log").write_text("LEARNER_RC=0\n")
             with self.assertRaises(ValueError):
                 edu_split.verify_wrong(1, r)
+
+    def test_slot_refuses_unset_alternate_and_inherited_lock_before_acquire(self):
+        import edu_split
+        host = object.__new__(edu_split.SplitHost)
+        for settings in ({}, {"EDU_LEASE_PATH": "/tmp/wrong.lock"},
+                         {"EDU_LEASE_PATH": str(edu_split.lease.LOCK), "EDU_STOCK_LEASE_FD": ""},
+                         {"EDU_LEASE_PATH": str(edu_split.lease.LOCK), "EDU_STOCK_LOCAL_LOCK": ""}):
+            with self.subTest(settings=settings), \
+                 patch.dict(os.environ, {"EDU_SPLIT_APPROVED": "1", **settings}, clear=True), \
+                 patch.object(edu_split.lease, "acquire") as acquire:
+                with self.assertRaises(ValueError), host.slot():
+                    self.fail("unsafe slot entered")
+                acquire.assert_not_called()
