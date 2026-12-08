@@ -84,3 +84,14 @@ fixture before execution; if they disagree with the compiled parameters,
 preserve the blocked record without widening the subrange or recompiling in
 the target slot. Neither a license login nor a fixture-changing trial boot
 is part of host preparation.
+
+The retained F1 serial is useful corroboration for an IRQ *source*:
+PCI API 10, config line 11, pin 1, effective legacy line 11. This is not
+a universal IRQ mapping and F4 does not exercise it. The qtest-assigned
+BAR0 is not stock-guest BAR evidence. No reviewed same-stock physical BAR
+base/size or unused numeric identity has been selected. Do not bake in
+either from a default. Review UID/GID and group emptiness against the
+target account databases and active process table; compare independent
+numeric process credentials with the probe's UID/EUID/GID/EGID, not its
+self-report alone. If clearing supplementary groups or any other contact
+with the QNX API fails, preserve the exact failure; do not expand grants.

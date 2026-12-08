@@ -119,9 +119,10 @@ static int do_step(void *opaque, enum f4_step step, int wrong)
     case F4_OBSERVE:
         /* Registration only: no client I/O. An independent serial observer
          * captures pidin while this process stays alive as non-root. */
-        printf("EDU F4 OBSERVE pid=%ld uid=%lu euid=%lu gid=%lu\n",
+        printf("EDU F4 OBSERVE pid=%ld uid=%lu euid=%lu gid=%lu egid=%lu\n",
                (long)getpid(), (unsigned long)getuid(),
-               (unsigned long)geteuid(), (unsigned long)getgid());
+               (unsigned long)geteuid(), (unsigned long)getgid(),
+               (unsigned long)getegid());
         return sleep(5) == 0 ? 0 : EINTR;
     default: return EINVAL;
     }

@@ -83,3 +83,32 @@ produces a real host `EPIPE` (with SIGPIPE suppressed only in the fixture); a
 pipe with a reader exercises unexpected success. Neither models QNX driver
 death or predicts QNX errno. Parser-only fixtures use deliberately synthetic
 rows. Run these checks with `sh verify.sh --host-only`.
+
+### Host-prepared supervision and quiescence
+
+The opt-in `-DEDU_F3_RECOVERY` build uses an exclusive PCI attachment to
+sample factorial status, the DMA run bit, and IRQ status before endpoint
+registration. A busy engine or unknown IRQ bit fails without an ack.
+Only an observed, sole factorial pending bit can be cleared; a second idle
+and IRQ-clear sample is mandatory. The F3 build removes broad startup and
+shutdown acks and attaches the IST before registration. Default F2 and
+the F1 route do not select this build. The C host test injects register
+values; it does not exercise MMIO or an actual IRQ.
+
+`tools.edu_f3_gate.supervise` implements the fixed one-replacement policy
+against a trusted owner adapter; the test adapter is synthetic. The policy
+stops before kill if the owned observer is not held in REPLY with no
+published result, and stops before replacement on an unbound or
+unreviewed write error. It binds the original observer rows by SHA-256,
+checks actual write return, numeric errno and independent wait status,
+and compares independent stock/ELF pins and ordered same-boot records.
+The gate requires a separately reviewed QNX error interpretation; it
+does not guess an errno from the Linux test or accept F2 cancellation.
+
+A QNX owner adapter is still required: it must preserve exact child
+handles, recheck owned wait/REPLY state at signal time, enforce absolute
+deadlines itself, gate execution on ELF readbacks, and persist original
+capture, abort and reap records even on controller loss. The policy's
+120 s scenario cap and 30 s abort budget do not include boot, transfers
+or host-owner teardown. Neither the Python gate nor the tests are
+admission or native acceptance. See [combined review](edu-wave-acceptance.md).
