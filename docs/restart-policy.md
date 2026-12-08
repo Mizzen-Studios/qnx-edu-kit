@@ -55,6 +55,31 @@ completion; this is **not** proof of recovery during active DMA.
    the same boot. Require clean process and guest shutdown. Monotonic clock
    samples establish order only, not recovery latency.
 
-The current observer needs a dedicated process-death mode to capture raw
-errno instead of interpreting it as the F2 cancel lesson. The supervisor
-must not interpret shell exit alone as a syscall result or quiescence proof.
+### Host-only observer and receipt fragment
+
+`edu_async_client 10 PROCESS_DEATH` emits the waiting PID before one blocking
+`write`, records its raw return and numeric errno immediately, and does not
+read, retry, or install the F2 cancellation handler. Exit 3 means a failed
+write was observed; exit 4 means the write unexpectedly returned a byte count.
+Neither exit establishes process-death causality. An interrupted write is not
+the required death observation; preserve it without promoting it.
+
+After collecting the dedicated observer capture and its independently observed
+exit status, produce a JSON fragment using:
+
+```sh
+python3 tools/edu_f3_observation.py "$OBSERVER_LOG" \
+  --observer-pid "$OWNED_OBSERVER_PID" --exit-status "$OBSERVER_STATUS" \
+  --source QNX_SERIAL > f3-write-observation.json
+```
+
+The fragment does not evaluate native acceptance. Preserve the original log
+and bind it and the fragment to the owner, source/ELF hashes, same boot and
+the ordered evidence above. The remaining native supervision, kill boundary,
+quiescence and fresh I/O checks are not automated by this parser.
+
+Host fixtures use `SYNTHETIC_HOST`: an inherited Linux pipe with no reader
+produces a real host `EPIPE` (with SIGPIPE suppressed only in the fixture); a
+pipe with a reader exercises unexpected success. Neither models QNX driver
+death or predicts QNX errno. Parser-only fixtures use deliberately synthetic
+rows. Run these checks with `sh verify.sh --host-only`.
