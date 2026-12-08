@@ -30,3 +30,5 @@ process. Starter TODO exits must never be relabelled as native PASS.
 [Step 7: separate IST and queued writes](step7/README.md) and
 [Step 8: missing reply and Ctrl-C](step8/README.md) are host-stage lessons,
 not a change to the six reference snapshots or their evidence.
+
+Optional extension: [step 9 — register before dropping privilege](step9/README.md) (host ordering test only; no native result).
