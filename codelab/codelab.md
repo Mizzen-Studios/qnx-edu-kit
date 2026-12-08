@@ -1,17 +1,21 @@
-author: Mizzen Studios
-summary: Own wrong-edit FAIL despite app exit0, corrected QNX PASS and /dev/edu normal I/O via split-host builds
 id: qnx-edu-kit
+title: Make a convincing wrong edit — then build your own QNX /dev/edu
+summary: Own wrong-edit FAIL despite app exit0, corrected QNX PASS and /dev/edu normal I/O via split-host builds
 categories: QNX, PCI
-environments: Web
-status: Published
-feedback link: https://github.com/Mizzen-Studios/qnx-edu-kit/issues
+tags: intermediate
+platforms: QEMU
+published: 2026-11-15
+featured: false
+status: published
+authors: Mizzen Studios
+feedback_link: https://github.com/Mizzen-Studios/qnx-edu-kit/issues
 
 # Make a convincing wrong edit — then build your own QNX /dev/edu
 
 ## 1. Your wrong-edit-to-/dev/edu tutorial
 Duration: 8
 
-[Watch the public demo](https://youtu.be/hI8-QtwMg8A). Follow the steps below for your own source-bound observations; the video does not replace learner evidence.
+[Watch the public demo](https://youtu.be/hI8-QtwMg8A) (15 Nov 2026 capture, recording-20261115b/retry-20261115c, 106 files, source 6822229b). Follow the steps below for your own source-bound observations; the video does not replace learner evidence.
 
 > Deliberately fail your own edit despite exit 0, correct it, then implement normal /dev/edu I/O on QNX 8.0. Advanced lab: needs an existing QNX SDP 8.0 install and QEMU.
 

@@ -1,13 +1,14 @@
-# edu-kit — learn QNX by diagnosing a wrong edit
+# Learn to write a QNX device driver
 
-A learner-owned PCI-to-/dev/edu lab: wrong edit FAIL despite application exit 0 → corrected PASS → write 10 / read 3628800. [Watch the demo](https://youtu.be/hI8-QtwMg8A).
+For programmers who know C and are new to QNX. Build a driver for a virtual
+device, break it on purpose, and learn why a program can succeed while the
+device still gives the wrong answer.
 
-## Requirements
+- [Follow the tutorial](codelab/codelab.md)
+- [Watch the demo](https://youtu.be/hI8-QtwMg8A) — 15 Nov 2026 capture, 106 files, source `6822229b` ([recording-20261115b/retry-20261115c](docs/acceptance/recording-20261115b/retry-20261115c/RESULT.md)).
+- **2-minute host check:** run `sh verify.sh --host-only` with Python 3 in a Git checkout. No QNX setup needed.
 
-- **QNX SDK:** QNX SDP 8.0 (free non-commercial licence).
-- **Target:** QEMU x86_64 guest; no physical target hardware required.
-- **Toolchain:** SDP 8.0 C/C++ toolchain (`qcc` / `q++`); the documented native C build uses `qcc`. Python 3, POSIX shell and GNU make for host checks.
-- **Build and run:** Follow the [full build and run instructions](docs/learner-route.md).
+See [STATUS.md](STATUS.md) for requirements, technical details and what has been tested.
 
 ## Try the QNX trap checker — HOST ONLY
 
@@ -15,7 +16,7 @@ A learner-owned PCI-to-/dev/edu lab: wrong edit FAIL despite application exit 0 
 
 ## Five-minute HOST ONLY judge path
 
-No QNX hardware, SDK, image or QEMU required. From the repository root with Python 3, POSIX shell and GNU make:
+No QNX hardware, SDK, image or QEMU required. From the repository root with Python 3, Git and a POSIX shell (make is optional):
 
 1. Read [the source-bound wrong/correct/finish journey](docs/JUDGES.md).
 2. Inspect [the one-notebook checklist](docs/coherent-journey.md) and [codelab](codelab/codelab.md); reading does not execute native commands.

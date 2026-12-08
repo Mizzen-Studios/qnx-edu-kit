@@ -43,7 +43,7 @@ class Packaging(unittest.TestCase):
                 self.assertGreater(len(text),700);self.assertIn('BLOCKED',text);self.assertIn('evidence',text)
     def test_codelab_structure(self):
         s=(ROOT/'codelab/codelab.md').read_text()
-        for field in ('author:','summary:','id:','categories:','environments:','status:','feedback link:'):
+        for field in ('title:','authors:','summary:','id:','categories:','tags:','platforms:','published:','status:','feedback_link:'):
             self.assertIn(field,s)
         self.assertEqual(len(re.findall(r'^## [1-6]\. ',s,re.M)),6)
         self.assertGreaterEqual(s.count('Duration:'),7)

@@ -33,7 +33,11 @@ class Traps(unittest.TestCase):
                 data=self.worksheet();data['answers'][s['id']]=key
                 report=c.check(data,s['id']);row=report['steps'][0]
                 self.assertFalse(report['complete']);self.assertEqual(row['status'],'RETRY')
-                for field in ['observation','diagnosis','fix','source']:self.assertTrue(row[field])
+                self.assertTrue(row['hint'])
+                self.assertNotIn('fix', row)
+                for kwargs in ({'previous':data}, {'reveal':True}):
+                    solution=c.check(data,s['id'],**kwargs)['steps'][0]
+                    for field in ['observation','diagnosis','fix','source']:self.assertTrue(solution[field])
 
     def test_missing_all_and_one(self):
         data=self.worksheet();data['answers']={}

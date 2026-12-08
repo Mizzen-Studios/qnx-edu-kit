@@ -62,4 +62,4 @@ The authored snippet adds only the EDU device to stock QEMU options. The install
 
 ## Limits
 
-**DIRECT route UNVERIFIED.** Independent human learner completion, fresh/second SDK installation, SSH/platform health, actual secpol and MSI-X are **not proven**. Host CI is not QNX runtime proof. No production safety, timing, availability or broad portability claim. The repository and [codelab](../codelab/codelab.md) are public, with a [demo video](https://youtu.be/hI8-QtwMg8A). Publication is not evidence of additional native acceptance or a hosted Pages release.
+**DIRECT route UNVERIFIED.** Independent human learner completion, fresh/second SDK installation, SSH/platform health, actual secpol and MSI-X are **not proven**. Host CI is not QNX runtime proof. No production safety, timing, availability or broad portability claim. The repository and [codelab](../codelab/codelab.md) are public, with a [demo video](https://youtu.be/hI8-QtwMg8A) (15 Nov 2026 capture, recording-20261115b/retry-20261115c, 106 files, source 6822229b). Publication is not evidence of additional native acceptance or a hosted Pages release.

@@ -15,12 +15,18 @@ for(const step of catalog.steps){
  }
  const button=document.createElement('button');button.type='button';button.textContent='Check this step';
  const feedback=document.createElement('div');feedback.setAttribute('role','status');feedback.setAttribute('aria-live','polite');
- const check=()=>{
+ let retries=0;
+ const check=(reveal=false)=>{
   const choice=answers[step.id];
-  feedback.textContent=(choice===undefined?'MISSING: Choose an answer.':choice===step.answer?'CORRECT — HOST reasoning only.':'RETRY — Revisit this distinction.')+' Observation: '+step.observation+' Diagnosis: '+step.diagnosis+' Fix: '+step.fix;
-  return choice===step.answer;
+  if(choice===undefined && !reveal){feedback.textContent='MISSING: Choose an answer.';return false;}
+  const correct=choice===step.answer;
+  if(!correct && !reveal)retries++;
+  const detail=correct || reveal || retries>=2?' Diagnosis: '+step.diagnosis+' Fix: '+step.fix:' Hint: '+step.hint;
+  feedback.textContent=(reveal?'SOLUTION':correct?'CORRECT — HOST reasoning only.':'RETRY')+' Observation: '+step.observation+detail;
+  return correct;
  };
- button.addEventListener('click',check);field.append(button,feedback);
+ const reveal=document.createElement('button');reveal.type='button';reveal.textContent='Reveal fix';
+ button.addEventListener('click',()=>check());reveal.addEventListener('click',()=>check(true));field.append(button,reveal,feedback);
  const source=document.createElement('a');source.textContent='Read the source';source.href=step.source;field.append(source);
  field.checkAnswer=check;form.append(field);
 }

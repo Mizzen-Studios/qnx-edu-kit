@@ -82,4 +82,4 @@ Remaining acceptance: true simultaneous-client stress, disconnects, graceful ter
 - QNX signal fault metadata: https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.lib_ref/topic/s/siginfo_t.html
 - QEMU edu specification: https://www.qemu.org/docs/master/specs/edu.html (pin the tested source revision for reproducibility).
 
-No SDK text/headers or upstream implementation is reproduced. The repository, tutorial and [demo video](https://youtu.be/hI8-QtwMg8A) are public; licensed artifacts remain external. Publication does not promote unverified technical gates or authorize Pages deployment or submission.
+No SDK text/headers or upstream implementation is reproduced. The repository, tutorial and [demo video](https://youtu.be/hI8-QtwMg8A) (15 Nov 2026 capture, recording-20261115b/retry-20261115c, 106 files, source 6822229b) are public; licensed artifacts remain external. Publication does not promote unverified technical gates or authorize Pages deployment or submission.

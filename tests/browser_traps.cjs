@@ -18,8 +18,8 @@ const fs=require('fs'),path=require('path'),url=require('url'),cp=require('child
  const data=await page.locator('#trap-data').textContent(),catalog=JSON.parse(data);
  for(const step of catalog.steps){
  const field=page.locator('#'+step.id),wrong=Object.keys(step.options).find(k=>k!==step.answer);
- await field.locator('input[value="'+wrong+'"]').check();await field.getByRole('button').click();if(!(await field.getByRole('status').textContent()).includes('RETRY'))throw Error('wrong answer accepted');
- await field.locator('input[value="'+step.answer+'"]').check();await field.getByRole('button').click();if(!(await field.getByRole('status').textContent()).includes('CORRECT'))throw Error('correct answer rejected');
+ await field.locator('input[value="'+wrong+'"]').check();await field.getByRole('button',{name:'Check this step'}).click();if(!(await field.getByRole('status').textContent()).includes('RETRY'))throw Error('wrong answer accepted');
+ await field.locator('input[value="'+step.answer+'"]').check();await field.getByRole('button',{name:'Check this step'}).click();if(!(await field.getByRole('status').textContent()).includes('CORRECT'))throw Error('correct answer rejected');
  }
  await page.getByRole('button',{name:'Check all steps',exact:true}).click();if(!(await page.locator('#summary').textContent()).startsWith('5/5'))throw Error('all correct');
  const downloadEvent=page.waitForEvent('download');await page.getByRole('button',{name:'Download answers for CLI'}).click();const download=await downloadEvent;const answerPath=path.join(scratch,'answers-'+width+'.json');await download.saveAs(answerPath);

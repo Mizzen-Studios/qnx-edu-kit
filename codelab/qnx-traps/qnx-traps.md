@@ -25,7 +25,7 @@ Wrong design: treat every MsgReceive result <= 0 as failure.
 
 Expected observation: a pulse returns 0 and is dropped. Diagnosis: -1 is error, 0 is pulse, positive is a received message ID. Fix: use three distinct branches. Process the pulse code without MsgReply; reserve reply/error paths for received messages. This is a plain MsgReceive-loop scenario, not a replacement for dispatch's registered pulse callbacks.
 
-In the worksheet, answer “A pulse is not an error” and press Check this step. MISSING means choose an answer; RETRY explains the distinction; CORRECT means this selected answer matches, not that a binary ran.
+In the worksheet, answer “A pulse is not an error” and press Check this step. MISSING means choose an answer; the first RETRY gives a hint; a second check or Reveal fix shows the correction; CORRECT means this selected answer matches, not that a binary ran.
 
 Source: [QNX 8 MsgReceive](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.lib_ref/topic/m/msgreceive.html).
 
@@ -87,3 +87,5 @@ The catalog hash binds worksheet version/content, not authenticity or independen
 Duration: 1:00
 
 NativeLab validation **NOT_RUN**. Continue only under separate licensed setup and owner authority via [the native learner route](../../docs/learner-route.md). HOST/static answers do not validate your C, qcc output, real MsgSend blocking, pulse delivery, /dev permissions or ability policy. Preserve old FAIL tools, pins and receipts. C6 stays STOPPED; £0; no guest or lease operations belong to this lab.
+
+For CLI retries, keep your first worksheet as a separate file. Check your revised answers with `--previous first-attempt.json`, or pass `--reveal` to see the fix right away.

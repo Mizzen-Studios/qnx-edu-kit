@@ -34,7 +34,10 @@ def parse(raw):
     return json.loads(raw, object_pairs_hook=unique)
 
 
-def check(data, step=None):
+def check(data, step=None, *, previous=None, reveal=False):
+    prior = {}
+    if previous is not None:
+        prior = {row["step"]: row["status"] for row in check(previous)["steps"]}
     steps = catalog()['steps']
     ids = {s['id'] for s in steps}
     if step is not None and step not in ids:
@@ -58,8 +61,12 @@ def check(data, step=None):
             continue
         value = answers.get(s['id'])
         state = 'MISSING' if value is None else 'CORRECT' if value == s['answer'] else 'RETRY'
-        rows.append({'step': s['id'], 'status': state, 'observation': s['observation'],
-                     'diagnosis': s['diagnosis'], 'fix': s['fix'], 'source': s['source']})
+        row = {'step': s['id'], 'status': state, 'observation': s['observation']}
+        if state == 'RETRY' and not (reveal or prior.get(s['id']) == 'RETRY'):
+            row['hint'] = s['hint']
+        elif state != 'MISSING' or reveal:
+            row.update(diagnosis=s['diagnosis'], fix=s['fix'], source=s['source'])
+        rows.append(row)
     return {'scope': 'HOST_STATIC_REASONING', 'native_validation': 'NOT_RUN',
             'catalog_sha256': digest(), 'complete': all(r['status'] == 'CORRECT' for r in rows),
             'steps': rows}
@@ -70,6 +77,8 @@ def main():
     p.add_argument('--answers', type=Path)
     p.add_argument('--step', choices=[s['id'] for s in catalog()['steps']])
     p.add_argument('--template', action='store_true')
+    p.add_argument('--previous', type=Path, help='previous worksheet, kept before trying again')
+    p.add_argument('--reveal', action='store_true', help='show the solution without another try')
     args = p.parse_args()
     if args.template:
         print(json.dumps({'version': 1, 'catalog_sha256': digest(), 'answers': {}}, indent=2))
@@ -80,7 +89,12 @@ def main():
         # Bounded read also rejects large files without loading them all.
         with args.answers.open('rb') as f:
             data = parse(f.read(LIMIT + 1))
-        report = check(data, args.step)
+        if args.previous is not None:
+            with args.previous.open('rb') as f:
+                previous = parse(f.read(LIMIT + 1))
+        else:
+            previous = None
+        report = check(data, args.step, previous=previous, reveal=args.reveal)
     except (OSError, ValueError, UnicodeError, RecursionError):
         print(json.dumps({'scope': 'HOST_STATIC_REASONING', 'native_validation': 'NOT_RUN',
                           'error': 'INVALID_INPUT: missing, malformed, unsupported or catalog mismatch'}))

@@ -1,5 +1,12 @@
 # HOST trap checker — 25 November 2026
 
+## Requirements and scope
+
+- Host check: Python 3, Git checkout with history, POSIX shell; GNU make is optional.
+- Native: an existing licensed QNX SDP 8.0 installation (including `qcc`), plus QEMU x86_64. Follow the [native route](docs/learner-route.md). No physical device required.
+- The demo records PCI setup, MMIO/IRQ and normal `/dev/edu` I/O. Its [15 Nov 2026 receipt](docs/acceptance/recording-20261115b/retry-20261115c/RESULT.md) is for the 106-file export from source `6822229b`, not the 13 Nov 108-file run. Host checks don't rerun that evidence.
+
+
 Five-step QNX reasoning checker and offline worksheet implemented. HOST_STATIC_REASONING only; NativeLab validation **NOT_RUN**. Message/pulse/reply, finite OCB read, ability/path-policy distinction and fixed EDU oracle. [Instructions](codelab/qnx-traps/qnx-traps.md). This does not update any historical runtime pin, failure or native result. C6 STOPPED; £0.
 
 # Current evidence and limits — 20 November 2026

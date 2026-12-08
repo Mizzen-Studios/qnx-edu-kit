@@ -6,7 +6,7 @@ Captured UTC: 2026-11-16T08:38:46.286354+00:00. Review baseline only; no impleme
 - Frozen source tip: 76c513cf25b36f93d0c189b2fda61a29bac5094d (remote main matched at capture).
 - Local source archive SHA256: 4a230ceb897063a4c44da2df89bc60c3eb9eb2d26e135a8977bd1779658793a9; archives are review-only and are not redistributed in git.
 - Submitted Devpost entry (owner-supplied): https://devpost.com/software/edu-kit-learn-qnx-8-0-drivers-via-a-convincing-wrong-edit
-- Submitted video (owner-supplied): https://youtu.be/hI8-QtwMg8A
+- Submitted video (owner-supplied): https://youtu.be/hI8-QtwMg8A (15 Nov 2026 capture, recording-20261115b/retry-20261115c, 106 files, source 6822229b)
 - Public video watch-page snapshot SHA256: 9c62987d8f852397a6edc7628cf80df932778ae2284dc2aba7e2114524bf1834. This freezes fetched page metadata, NOT the narrated video's media bytes or all playback content.
 
 ## Fresh-source access and approval gates
