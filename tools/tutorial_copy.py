@@ -19,7 +19,7 @@ def render():
             line = '### '+line.lstrip('#').lstrip()
         lines.append(line)
     route = '\n'.join(lines)+'\n'
-    page = ROOT/'codelab/codelab.md'
+    page = ROOT/'codelab/reference.md'
     text = page.read_text()
     before, rest = text.split(BEGIN, 1)
     _, after = rest.split(END, 1)
@@ -27,7 +27,7 @@ def render():
 if __name__ == '__main__':
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--write', action='store_true'); args = p.parse_args()
-    dest = ROOT/'codelab/codelab.md'; expected = render()
+    dest = ROOT/'codelab/reference.md'; expected = render()
     if args.write: dest.write_text(expected)
     elif dest.read_text() != expected: raise SystemExit('FAIL: codelab tutorial copy stale; run tools/tutorial_copy.py --write')
     print('PASS: canonical codelab tutorial copy current; no native execution')

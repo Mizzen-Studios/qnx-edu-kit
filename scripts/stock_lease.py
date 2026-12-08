@@ -2,9 +2,12 @@
 import fcntl, os
 from pathlib import Path
 LOCK=Path('/home/ubuntu/qnx-host/native-test.lock')
-def acquire():
- fd=os.open(LOCK,os.O_CREAT|os.O_RDWR,0o600)
- fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+def acquire(path=LOCK):
+ fd=os.open(path,os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
+ try: fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+ except BaseException:
+  os.close(fd)
+  raise
  os.set_inheritable(fd,True)
  return fd
 
@@ -12,10 +15,11 @@ def inherited():
  value=os.environ.get('EDU_STOCK_LEASE_FD')
  if value is None: return None
  fd=int(value)
- a=os.fstat(fd);b=LOCK.stat()
+ path=Path(os.environ.get('EDU_STOCK_LOCAL_LOCK',LOCK))
+ a=os.fstat(fd);b=path.stat()
  if (a.st_dev,a.st_ino)!=(b.st_dev,b.st_ino): raise ValueError('wrong lease descriptor')
  # A fresh independent open must conflict; the inherited open must own the lock.
- with LOCK.open('a') as probe:
+ with path.open('a') as probe:
   try: fcntl.flock(probe,fcntl.LOCK_EX|fcntl.LOCK_NB)
   except BlockingIOError: pass
   else: raise ValueError('inherited lease is not held')

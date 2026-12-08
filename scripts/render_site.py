@@ -89,7 +89,7 @@ def render(source):
     return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>edu-kit · QNX teaching tutorial</title><style>'+CSS+'</style><header><a href="'+base+'index.html">edu-kit</a><a href="'+base+'docs/JUDGES.html">Start here</a><a href="'+base+'codelab/codelab.html">Codelab + reference</a><span>Public tutorial · scoped native evidence</span></header><main>'+''.join(out)+'</main></html>\n'
 
 def outputs():
-    files=[ROOT/'README.md',ROOT/'REVIEW.md',ROOT/'codelab/codelab.md']+sorted((ROOT/'steps').glob('**/*.md'))+sorted((ROOT/'docs').glob('*.md'))
+    files=[ROOT/'README.md',ROOT/'REVIEW.md',ROOT/'codelab/codelab.md',ROOT/'codelab/reference.md']+sorted((ROOT/'steps').glob('**/*.md'))+sorted((ROOT/'docs').glob('*.md'))
     files += sorted((ROOT/'codelab/qnx-traps').glob('*.md'))
     files += sorted((ROOT/'docs/acceptance').glob('**/*.md'))
     files += sorted((ROOT/'docs/proof-capture').glob('*.md'))

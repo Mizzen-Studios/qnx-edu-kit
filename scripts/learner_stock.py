@@ -61,15 +61,19 @@ def checks(output,m,control,owner,approved=None):
     if m['kind']==kind('step6'): base['explicit_stock_irq']=bool(re.search(r'^EDU IRQ metadata api=10 config=11 pin=1 mode=pci-line$',output.replace(chr(13),''),re.M))
     return base
 
-def run(source,bundle,stock,receipt,stage,timeout=600,provenance=None,owner_sha256=None):
+def run(source,bundle,stock,receipt,stage,timeout=600,provenance=None,owner_sha256=None, *, generated=None):
     if not 60<=timeout<=900: raise ValueError('stock timeout must be60..900')
     if os.environ.get('EDU_NATIVE_LEASE')!='granted': raise ValueError('explicit sole lease grant required')
-    m=verify_inputs(source,bundle,stage);assets=stock_inputs(stock,provenance,owner_sha256)
+    inputs = (lambda: {n: {'path': str(Path(stock)/n), 'sha256': lab.sha(Path(stock)/n)} for n in generated}) if generated is not None else lambda: stock_inputs(stock,provenance,owner_sha256)
+    m=verify_inputs(source,bundle,stage);assets=inputs()
+    if generated is not None and {n: v['sha256'] for n,v in assets.items()} != generated:
+        raise ValueError('local generated image binding mismatch')
     receipt=lab.external(receipt);control=receipt.with_suffix('.control')
     if control.exists() or receipt.with_suffix('.json').exists(): raise ValueError('fresh receipt required')
     control.mkdir(parents=True);queue=control/'queue';queue.mkdir()
     helper=ROOT/'scripts/stock_console.py'
     command=['systemd-run','--user','--scope','--quiet','-p','CPUQuota=100%','-p','MemoryMax=2G','-p','MemorySwapMax=0','nice','-n','15',sys.executable,str(helper),'--stock',str(Path(stock).resolve()),'--overlay',str(control/'state.qcow2'),'--control',str(control),'--timeout',str(timeout)]
+    if generated is not None: command += ['--local-generated']
     if provenance is not None: command += ['--stock-admission',provenance,'--stock-owner-sha256',owner_sha256]
     import stock_lease
     lease=stock_lease.inherited()
@@ -113,9 +117,11 @@ def run(source,bundle,stock,receipt,stage,timeout=600,provenance=None,owner_sha2
     owner=json.loads((control/'owner-final.json').read_text()) if (control/'owner-final.json').exists() else {}
     result=checks(output,m,control,owner,{k:v['sha256'] for k,v in assets.items()})
     if provenance is not None: result['independent_owner_binding']=owner.get('stock_admission')==provenance and owner.get('stock_owner_sha256')==owner_sha256
-    result['inputs_unchanged_after_boot']=verify_inputs(source,bundle,stage)==m and stock_inputs(stock,provenance,owner_sha256)==assets
+    result['inputs_unchanged_after_boot']=verify_inputs(source,bundle,stage)==m and inputs()==assets
     success=bool(owner.get('caps')) and all(result.values()) and problem is None
     evidence=dict(m,success=success,checks=result,started=started,finished=time.time(),stock_assets=assets,disk_sha256=assets['disk-qemu']['sha256'],image_sha256=assets['ifs.bin']['sha256'],stock_provenance='REUSED approved Nov13 clean stock artifacts; NOT a new image build',caps=owner.get('caps'),owner=owner,run_driver_sha256=lab.sha(__file__),console_driver_sha256=lab.sha(helper),qemu_command=command,error=problem,optional_secpol='BLOCKED: no approved nondisplacing loaded policy/denyallow fixture; tools probed only',optional_trace='NOT_RUN finish-only scope; no performance claim')
+    if generated is not None:
+        evidence['stock_provenance']='LOCAL_GENERATED: local image manifest and hashes; not pinned or independent admission'
     if provenance is not None:
         import stock_provenance as fresh
         evidence['stock_provenance']=fresh.verify(stock,owner_sha256=owner_sha256)

@@ -1,5 +1,7 @@
 # Official claat local export (private draft)
 
+The exporter now builds the preserved [reference codelab](../codelab/reference.md). The shorter public lesson uses the repository’s local static renderer.
+
 **Nov9 tutorial-copy update:** current codelab differs from the immutable historical export receipts. Current static-site/host checks are not a fresh official claat export or native run. Historical export hashes remain unchanged; current source match is correctly false.
 
 ## Reproduce

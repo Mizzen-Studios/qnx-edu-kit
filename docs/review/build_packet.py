@@ -61,7 +61,7 @@ def build():
  e['features-blocked']=rec('docs/acceptance/features-20261110/receipt.json','observed SDK compile/link; BLOCKED_STOCK_MKIFS_OOM',note='One bounded SDK guest build. No valid IFS; all new native stages NOT_RUN. Historical observations retain their own pins.')
  e['stock-blocked']=rec('docs/acceptance/stock-20261113/receipt.json','observed clean stock guest OOM; no native run',note='One fresh standard stock build, no custom IFS. HOST2GiB not breached in sampled evidence; guest512 OOM. All stock-native gates NOT_RUN.')
  # Line-level coverage includes all prose/code, not just a keyword-selected subset.
- sources=[ROOT/'README.md',ROOT/'STATUS.md',ROOT/'REVIEW.md',ROOT/'codelab/codelab.md']+sorted((ROOT/'docs').glob('*.md'))+sorted((ROOT/'steps').glob('**/*.md'))+sorted((ROOT/'docs/acceptance').glob('**/*.md'))
+ sources=[ROOT/'README.md',ROOT/'STATUS.md',ROOT/'REVIEW.md',ROOT/'codelab/codelab.md',ROOT/'codelab/reference.md']+sorted((ROOT/'docs').glob('*.md'))+sorted((ROOT/'steps').glob('**/*.md'))+sorted((ROOT/'docs/acceptance').glob('**/*.md'))
  sources += sorted((ROOT/'codelab/qnx-traps').glob('*.md'))
  sources += [ROOT/'codelab/qnx-traps/catalog.json',ROOT/'codelab/qnx-traps/lab.js']
  sources += sorted((ROOT/'docs/proof-capture').glob('*.md'))

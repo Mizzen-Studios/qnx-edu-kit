@@ -40,7 +40,7 @@ def local_target(base, link, boundary):
 
 
 def prepare(root, stage):
-    source = (root / 'codelab/codelab.md').read_text()
+    source = (root / 'codelab/reference.md').read_text()
     # Upstream refuses images outside its source directory. Relocate only paths,
     # leaving all teaching content, metadata, durations and status unchanged.
     def relocate(match):

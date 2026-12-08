@@ -45,9 +45,14 @@ class Packaging(unittest.TestCase):
         s=(ROOT/'codelab/codelab.md').read_text()
         for field in ('title:','authors:','summary:','id:','categories:','tags:','platforms:','published:','status:','feedback_link:'):
             self.assertIn(field,s)
-        self.assertEqual(len(re.findall(r'^## [1-6]\. ',s,re.M)),6)
-        self.assertGreaterEqual(s.count('Duration:'),7)
-        self.assertIn('Congratulations',s);self.assertEqual(s.count('Mini-map:'),7)
+        steps = re.split(r'^## [1-9]\. ', s, flags=re.M)[1:]
+        self.assertTrue(8 <= len(steps) <= 10)
+        self.assertLessEqual(len(s.split()), 2500)
+        for step in steps:
+            self.assertLessEqual(len(step.split()), 300)
+            for marker in ('**Predict:**', '**Run:**', '**See — 15 Nov:**', '**Explain:**'):
+                self.assertIn(marker, step)
+        self.assertEqual(s.count('!['), 1)
     def test_no_external_runtime_assets(self):
         for page in (ROOT/'docs/site').rglob('*.html'):
             text=page.read_text()
