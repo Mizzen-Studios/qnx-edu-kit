@@ -28,7 +28,7 @@ Then open [the local tutorial](docs/site/index.html). Predictions and HOST prove
 | Evidence route | State |
 |---|---|
 | Recorded journey | Bounded source-bound observations; not current live health. |
-| HOST checks | 169 Python tests (167 passed / 2 skipped); not native acceptance. |
+| HOST checks | 179 Python tests (177 passed / 2 skipped); not native acceptance. |
 | Native / reproduction scope | [Complete current status and limits](STATUS.md); separate licensed setup required. |
 | Repository | PUBLIC; earlier private-state wording is stale. |
 
