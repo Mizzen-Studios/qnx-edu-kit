@@ -127,7 +127,8 @@ class OfflineSDK(unittest.TestCase):
                      patch("edu_split.subprocess.Popen", side_effect=launch), \
                      patch("edu_split.subprocess.run") as queue, \
                      patch("edu_split.time.monotonic", side_effect=[0, 621]), \
-                     patch.object(offline, "verify_stop", side_effect=ValueError("shutdown failed")) as stop, \
+                     patch.object(offline, "verify_stop", side_effect=ValueError("shutdown failed") if failure == "shutdown" else None,
+                                  return_value={}) as stop, \
                      patch.object(shared, "target") as target:
                     if failure == "queue":
                         queue.side_effect = CalledProcessError(124, "queue")
@@ -139,7 +140,7 @@ class OfflineSDK(unittest.TestCase):
                         queue.assert_not_called()
                     else:
                         self.assertEqual(queue.call_args.kwargs["timeout"], 620)
-                    self.assertEqual(stop.call_count, int(failure == "shutdown"))
+                    self.assertEqual(stop.call_count, int(failure in ("readiness", "queue", "shutdown")))
                     self.assertEqual(json.loads((host.work / "shared-batch.json").read_text())["status"],
                                      "NOT_COMPLETE")
                     self.assertTrue(next(host.work.glob("sdk-*/control/STOP")).is_file())

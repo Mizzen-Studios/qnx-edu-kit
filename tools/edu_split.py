@@ -66,7 +66,7 @@ class SplitHost:
         import edu_offline_sdk
         edu_offline_sdk.validate(self.controller.parent, self.work)
 
-    def build(self, requests, fd, *, prebuild=False):
+    def build_case(self):
         self.idle()
         available_kib = next(int(line.split()[1]) for line in
                              Path("/proc/meminfo").read_text().splitlines()
@@ -78,6 +78,10 @@ class SplitHost:
         control.mkdir()
         shared = case / "build"
         shared.mkdir()
+        return case, shared
+
+    def build(self, requests, fd, *, prebuild=False):
+        case, shared = self.build_case()
         g = Path("/mnt/host") / shared.relative_to(self.share.resolve())
         for script in ("learner_lab.py", "learner_stock.py"):
             shutil.copyfile(ROOT / "scripts" / script, shared / script)
@@ -98,14 +102,31 @@ class SplitHost:
                                      "--source", str(g / snapshot.name), "--out", str(g / key),
                                      "--sdp-env", self.guest_env]))
             results.append((stage, source, out))
+        offline = self.run_build_job(case, lines, fd, offline_build=prebuild)
+        for stage, source, out in results:
+            manifest = stock.verify_inputs(source, out, stage)
+            if manifest["build_driver_sha256"] != lab.sha(ROOT / "scripts/learner_stock.py"):
+                raise ValueError("guest build driver binding mismatch")
+            if not prebuild:
+                stock.save(self.work / (stage + ".json"), {"source": str(source), "attempt": str(out)})
+        if prebuild:
+            stock.save(self.work / "offline-sdk.json",
+                       dict(offline, build_job_rc=0, case=case.name))
+        return results
+
+    def run_build_job(self, case, lines, fd, *, offline_build):
+        self.idle()
+        control = case / "control"
+        offline = None
         job = case / "job.sh"
         job.write_text("\n".join(lines) + "\n")
         env = dict(os.environ, EDU_STOCK_LEASE_FD=str(fd))
         controller = self.controller
-        if prebuild:
+        if offline_build:
             import edu_offline_sdk
             controller = edu_offline_sdk.stage(self.controller.parent, case)
             env["EDU_LAB_DIR"] = str(case)
+        job_error = None
         with (case / "owner.private.log").open("w") as log:
             owner = subprocess.Popen([sys.executable, str(ROOT / "scripts/stock_sdk_owner.py"),
                                       "--controller", str(controller), "--control", str(control)],
@@ -120,28 +141,28 @@ class SplitHost:
                     raise ValueError("SDK owner exited before dispatch")
                 with (case / "queue.private.log").open("w") as queued:
                     subprocess.run([sys.executable, str(controller), "exec", str(job), "600"],
-                                   env=env if prebuild else None, check=True, timeout=620, stdout=queued, stderr=subprocess.STDOUT)
+                                   env=env if offline_build else None, check=True, timeout=620, stdout=queued, stderr=subprocess.STDOUT)
+            except (ValueError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+                if not offline_build:
+                    raise
+                job_error = exc
             finally:
                 (control / "STOP").write_text("end EDU SDK phase\n")
                 owner_rc = owner.wait(timeout=240)
-        if prebuild:
+        if offline_build:
             offline = edu_offline_sdk.verify_stop(case, owner_rc, CAPS)
+            if job_error is not None:
+                stock.save(case / "offline-build-failure.json",
+                           dict(offline, build_job_rc=getattr(job_error, "returncode", None),
+                                error_type=type(job_error).__name__))
+                raise job_error
         receipt = json.loads((control / "sdk-owner.json").read_text())
         if (receipt.get("status") != "REQUESTED_STOP" or receipt.get("stopped_reaped") is not True
                 or receipt.get("caps") != CAPS or receipt.get("shutdown_resource_breach")
                 or receipt.get("owner_child_rc") != 0):
             raise ValueError("SDK stop/reap or caps not verified")
         self.idle()
-        for stage, source, out in results:
-            manifest = stock.verify_inputs(source, out, stage)
-            if manifest["build_driver_sha256"] != lab.sha(ROOT / "scripts/learner_stock.py"):
-                raise ValueError("guest build driver binding mismatch")
-            if not prebuild:
-                stock.save(self.work / (stage + ".json"), {"source": str(source), "attempt": str(out)})
-        if prebuild:
-            stock.save(self.work / "offline-sdk.json",
-                       dict(offline, build_job_rc=0, case=case.name))
-        return results
+        return offline
 
     def current(self, stage):
         state = json.loads((self.work / (stage + ".json")).read_text())
