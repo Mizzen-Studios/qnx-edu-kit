@@ -73,3 +73,14 @@ denied. PATHSPACE is only a bootstrap permission, not a pathname filter.
 See QNX's [ability reference](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.security.system/topic/manual/abilities_reference.html),
 [`procmgr_ability()`](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.lib_ref/topic/p/procmgr_ability.html)
 and [`setuid()`](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.lib_ref/topic/s/setuid.html).
+
+## Host-only admission boundary
+
+The portable ordering tests use injected results; do not use those errno
+values as evidence of actual enforcement. Before the separately approved
+compile, supply BAR0, IRQ and the unused identity from reviewed evidence, not
+the F2 IRQ default alone. Repeat the PCI and credential checks on the live
+fixture before execution; if they disagree with the compiled parameters,
+preserve the blocked record without widening the subrange or recompiling in
+the target slot. Neither a license login nor a fixture-changing trial boot
+is part of host preparation.

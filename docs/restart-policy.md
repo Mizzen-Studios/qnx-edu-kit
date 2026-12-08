@@ -29,3 +29,32 @@ partial setup failure. Assert bounded client errors, no stale success, no leaked
 PCI ownership and no IRQ storm. Use only a verified driver PID, never a broad
 process-name kill. Supervisor choice/commands and retry limits remain target
 review work; no executable SLM/HAM recipe is fabricated here.
+
+## F3: one-boot recovery gate (not run)
+
+Use a separate approved slot after F2. Reuse the reviewed F2 driver and
+observers only after their own gates pass. Use two invocations of the exact
+same ELF, recording its binary hash and serial byte readback. Use the
+missing-reply mode only to hold the first observer after an acknowledged
+completion; this is **not** proof of recovery during active DMA.
+
+1. Capture stock, owner, boot identity, `procnto` PID and a guest monotonic
+   clock sample. Record the owned driver and observer PIDs. Confirm the
+   client's REPLY state and no published result before killing only that
+   driver. A watchdog bounds each transition. Do not cancel or signal the
+   client: capture its actual failed syscall, numeric errno and exit status.
+   Never substitute the F2 EINTR cancellation result.
+2. Require old PID and endpoint gone. Inspect EDU busy and own IRQ status;
+   drain only an observed owned stale cause, and verify idle before any
+   replacement registration. If ownership or quiescence cannot be verified,
+   stop/reap under the bounded VM owner. Never reboot, retry a wedged device,
+   or claim a PCI function reset. The replacement starts with fresh handles.
+3. Start exactly one replacement (different PID) and verify registration.
+   Require a new client's actual `10 → 3628800` plus IRQ/ack, not a cached
+   result. Capture `procnto` identity and a later monotonic clock sample in
+   the same boot. Require clean process and guest shutdown. Monotonic clock
+   samples establish order only, not recovery latency.
+
+The current observer needs a dedicated process-death mode to capture raw
+errno instead of interpreting it as the F2 cancel lesson. The supervisor
+must not interpret shell exit alone as a syscall result or quiescence proof.
