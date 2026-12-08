@@ -79,3 +79,18 @@ fresh boot per phase or a correction built after failure; the strict lane
 and historical evidence remain separate. Native status: NOT_RUN. Requires
 review of the exact commit, an idle existing capped controller and queue,
 2 GiB plus 64 MiB of available host memory, and an approved exclusive slot.
+
+The shared-boot lane requires an **offline SDK build and a verified clean
+shutdown before target launch**. The CLI derives a private controller from
+the checked-in capped owner-lab source; it reuses the existing SDK disk via
+QEMU snapshot mode, seed and 9p queue, and never edits the installed
+controller. The builder has no NIC. Readiness has a 600-second owner deadline
+and a 620-second caller limit; dispatch has a 600-second queue deadline and a
+620-second caller limit. Stop uses ACPI only, with a 150-second hard owner
+limit on the stop command and a 240-second caller limit for owner cleanup.
+It requires a guest-originated QMP shutdown event and explicit zero statuses
+for the build job, stop command, QEMU, controller child and SDK owner.
+An empty process census alone is not enough. The private `offline-sdk.json`
+binds the shutdown evidence; the final batch receipt binds its digest.
+A missing or failed check blocks target launch. Preserve the case and
+reconcile the original slot before any later attempt.
