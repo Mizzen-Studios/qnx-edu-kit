@@ -1,7 +1,8 @@
 """Owned stock-native console, file-queued commands; no custom IFS or SDK launch. Stock artifact reuse, not generation."""
 import argparse,fcntl,hashlib,json,os,re,selectors,shlex,signal,subprocess,time
 from pathlib import Path
-ap=argparse.ArgumentParser();ap.add_argument('--stock',required=True);ap.add_argument('--overlay',required=True);ap.add_argument('--control',required=True);ap.add_argument('--timeout',type=int,default=1200);ap.add_argument('--stock-admission',choices=['independent-cooperative-v1']);ap.add_argument('--stock-owner-sha256');ap.add_argument('--local-generated',action='store_true');a=ap.parse_args()
+from stock_console_io import controller_alive, durable_json, reap_and_record, transfer, wait_line
+ap=argparse.ArgumentParser();ap.add_argument('--stock',required=True);ap.add_argument('--overlay',required=True);ap.add_argument('--control',required=True);ap.add_argument('--timeout',type=int,default=1200);ap.add_argument('--stock-admission',choices=['independent-cooperative-v1']);ap.add_argument('--stock-owner-sha256');ap.add_argument('--local-generated',action='store_true');ap.add_argument('--controller-fd',type=int);a=ap.parse_args()
 stock=Path(a.stock).resolve();overlay=Path(a.overlay).resolve();control=Path(a.control).resolve();control.mkdir(parents=True,exist_ok=True);queue=control/'queue';queue.mkdir(exist_ok=True)
 h=lambda p:hashlib.sha256(Path(p).read_bytes()).hexdigest()
 import stock_lease
@@ -38,6 +39,18 @@ if a.stock_admission:
  r['stock_admission']=a.stock_admission;r['stock_owner_sha256']=a.stock_owner_sha256;r['image_provenance']='Fresh independent controlled stock build, separately trusted cooperative owner receipt; not cryptographic attestation'
 (control/'owner-start.json').write_text(json.dumps(r,indent=2)+'\n')
 proc=None;sel=None;serial=bytearray();started=time.monotonic();lastsample=0;samples=[]
+stop_signal=None
+def handle_stop(signum, frame):
+ global stop_signal
+ stop_signal=signal.Signals(signum).name
+for sig in (signal.SIGTERM,signal.SIGINT,signal.SIGHUP,signal.SIGXFSZ):signal.signal(sig,handle_stop)
+if a.controller_fd is not None:os.set_blocking(a.controller_fd,False)
+def check_active():
+ if stop_signal:raise InterruptedError(stop_signal)
+ if (control/'STOP').exists():raise InterruptedError('STOP requested')
+ if a.controller_fd is not None and not controller_alive(a.controller_fd):
+  raise InterruptedError('controller pipe closed')
+ if time.monotonic()-started>=a.timeout:raise TimeoutError('native owner total budget')
 def sample():
  global lastsample
  if time.monotonic()-lastsample<1:return
@@ -48,26 +61,30 @@ def sample():
  if max(int(s['memory']['memory.current']),int(s['memory']['memory.peak']))+67108864>2147483648:raise MemoryError('reserve64 breach')
  if 'oom_kill 0' not in s['memory']['memory.events']:raise MemoryError('HOST OOM')
 def pump(wait=.05):
+ check_active()
  sample()
- if time.monotonic()-started>a.timeout:raise TimeoutError('native owner total budget')
  if sel.select(wait):
   b=os.read(proc.stdout.fileno(),65536)
-  if b:serial.extend(b);(control/'serial.private').write_bytes(serial)
+  if b:
+   serial.extend(b)
+   with (control/'serial.private').open('ab') as log:log.write(b)
   elif proc.poll() is not None:raise RuntimeError('QEMU exit '+str(proc.returncode))
 def send(text, interrupt=False):
  b=(text if interrupt else text+'\n').encode()
- for i in range(0,len(b),96):proc.stdin.write(b[i:i+96]);proc.stdin.flush();time.sleep(.01)
+ for i in range(0,len(b),96):
+  pending=memoryview(b[i:i+96])
+  while pending:
+   check_active()
+   try:pending=pending[os.write(proc.stdin.fileno(),pending):]
+   except BlockingIOError:pump(.01)
+  if i+96<len(b):time.sleep(.01)
 def until(marker,start,timeout):
- end=time.monotonic()+timeout
- while time.monotonic()<end:
-  pump()
-  if marker in bytes(serial[start:]).decode(errors='replace').replace('\r','').splitlines():return bytes(serial[start:]).decode(errors='replace')
- raise TimeoutError('marker '+marker)
+ return wait_line(marker,serial,start,pump,timeout)
 try:
- proc=subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT);r['pid']=proc.pid;sel=selectors.DefaultSelector();sel.register(proc.stdout,selectors.EVENT_READ);print('NATIVE_STARTED pid='+str(proc.pid),flush=True)
+ check_active()
+ proc=subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT);r['pid']=proc.pid;os.set_blocking(proc.stdin.fileno(),False);sel=selectors.DefaultSelector();sel.register(proc.stdout,selectors.EVENT_READ);print('NATIVE_STARTED pid='+str(proc.pid),flush=True)
  while True:
   pump()
-  if (control/'STOP').exists():r['status']='REQUESTED_STOP';break
   jobs=sorted(queue.glob('*.json'))
   if not jobs:continue
   job=jobs[0];req=json.loads(job.read_text());ident=job.stem;result={'id':ident,'kind':req['kind'],'started':time.time()}
@@ -87,21 +104,20 @@ try:
     r['status']='GUEST_SHUTDOWN'
     result.update(status='DONE',output=bytes(serial[start:]).decode(errors='replace'))
    elif req['kind']=='transfer':
-    data=Path(req['source']).read_bytes();assert hashlib.sha256(data).hexdigest()==req['sha256'];target=req['target'];assert re.fullmatch(r'/[A-Za-z0-9_./-]+',target)
-    marker='EDU_COPY_INIT_'+ident;start=len(serial);send(': > '+target+'; echo '+marker);until(marker,start,20)
-    for at in range(0,len(data),128):
-     escaped=''.join(chr(92)+'0'+format(v,'03o') for v in data[at:at+128]);marker='EDU_COPY_'+ident+'_'+str(at);start=len(serial);send("printf '%b' '"+escaped+"' >> "+target+'; echo '+marker);until(marker,start,20)
-     if at%4096==0:print('TRANSFER '+ident+' bytes='+str(at),flush=True)
-    result.update(status='DONE',bytes=len(data),source=req['source'],source_sha256=req['sha256'],target=target,route='serial builtin printf octal chunks128; target hash verification separate')
+    def exchange(text, marker):
+     start=len(serial);send(text);until(marker,start,20)
+    def progress(count):
+     print('TRANSFER '+ident+' bytes='+str(count),flush=True)
+    count=transfer(req,ident,exchange,progress,check_active)
+    result.update(status='DONE',bytes=count,source=req['source'],source_sha256=req['sha256'],target=req['target'],route='serial builtin printf octal chunks128; target hash verification separate')
    else:raise ValueError('unknown command kind')
+  except InterruptedError:raise
   except Exception as e:result.update(status='FAIL',error=repr(e));r['status']='COMMAND_FAILURE';r['error']=repr(e)
   result['ended']=time.time();(control/(ident+'.result.tmp')).write_text(json.dumps(result,indent=2)+'\n');(control/(ident+'.result.tmp')).replace(control/(ident+'.result.json'));r['commands'].append({k:v for k,v in result.items() if k!='output'});job.rename(job.with_suffix('.done'));print('COMMAND '+ident+' '+result['status'],flush=True)
   if result['status']=='FAIL' or r['status']=='GUEST_SHUTDOWN':break
+except InterruptedError as e:r['status']='REQUESTED_STOP';r['stop_reason']=str(e)
 except Exception as e:r['status']='FAIL';r['error']=repr(e)
 finally:
- if proc and proc.poll() is None:
-  proc.terminate()
-  try:r['qemu_rc']=proc.wait(timeout=20)
-  except subprocess.TimeoutExpired:proc.kill();r['qemu_rc']=proc.wait(timeout=10)
- elif proc:r['qemu_rc']=proc.returncode
- r['memory_samples']=len(samples);r['peak_cgroup_bytes']=max([int(s['memory']['memory.peak']) for s in samples] or [0]);r['stopped_reaped']=proc is not None and proc.poll() is not None;r['raw_serial_sha256']=hashlib.sha256(serial).hexdigest();r['overlay_final_sha256']=h(overlay) if overlay.exists() else None;r['stock_base_hashes_after']={p.name:h(p) for p in [stock/'ifs.bin',stock/'disk-qemu',stock/'qemu_options',stock/'options']};r['completed_at']=time.time();(control/'owner-final.json').write_text(json.dumps(r,indent=2)+'\n');print(json.dumps({k:r.get(k) for k in ['status','error','peak_cgroup_bytes','stopped_reaped']}),flush=True)
+ teardown=reap_and_record(control/'owner-teardown.json',proc,r['status'])
+ r['qemu_rc']=teardown['child_rc']
+ r['memory_samples']=len(samples);r['peak_cgroup_bytes']=max([int(s['memory']['memory.peak']) for s in samples] or [0]);r['stopped_reaped']=proc is not None and proc.poll() is not None;r['raw_serial_sha256']=hashlib.sha256(serial).hexdigest();r['overlay_final_sha256']=h(overlay) if overlay.exists() else None;r['stock_base_hashes_after']={p.name:h(p) for p in [stock/'ifs.bin',stock/'disk-qemu',stock/'qemu_options',stock/'options']};r['completed_at']=time.time();durable_json(control/'owner-final.json',r);print(json.dumps({k:r.get(k) for k in ['status','error','peak_cgroup_bytes','stopped_reaped']}),flush=True)

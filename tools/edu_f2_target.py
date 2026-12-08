@@ -135,7 +135,16 @@ def boot(host, fd, shared, elf_hashes):
         return item
 
     with (control / "controller.private.log").open("w") as log:
-        proc = subprocess.Popen(command, env=env, pass_fds=(fd,), stdout=log, stderr=subprocess.STDOUT)
+        reader, writer = os.pipe()
+        try:
+            try:
+                proc = subprocess.Popen(command + ["--controller-fd", str(reader)], env=env,
+                                        pass_fds=(fd, reader), stdout=log, stderr=subprocess.STDOUT)
+            finally:
+                os.close(reader)
+        except BaseException:
+            os.close(writer)
+            raise
         try:
             wait_for(lambda: serial.is_file() and b"Startup complete" in serial.read_bytes())
             require_target_identity(sense(request, "mkdir",
@@ -144,7 +153,7 @@ def boot(host, fd, shared, elf_hashes):
             for name, digest in elf_hashes.items():
                 target = DIR + "/" + name
                 request(name + "-transfer", kind="transfer", source=str(shared / name),
-                        sha256=digest, target=target)
+                        sha256=digest, bytes=(shared / name).stat().st_size, target=target)
                 request(name + "-readback", kind="send",
                         text=f"echo STOCK_BYTES_BEGIN; od -An -v -tx1 {target}; echo STOCK_BYTES_END",
                         marker="STOCK_BYTES_END", timeout=75)
@@ -155,9 +164,16 @@ def boot(host, fd, shared, elf_hashes):
             exercise(request)
             request("shutdown", kind="guest-shutdown")
         finally:
-            (control / "STOP").write_text("end owned F2 console\n")
+            os.close(writer)  # EOF also reaches a surviving owner if this process is killed.
             proc.wait(timeout=max(35, deadline - time.monotonic() + 40))
     owner = json.loads((control / "owner-final.json").read_text())
+    teardown = json.loads((control / "owner-teardown.json").read_text())
+    if (teardown.get("kind") != "stock-console-owner-teardown-v1"
+            or teardown.get("status") != "GUEST_SHUTDOWN"
+            or teardown.get("child_pid") != owner.get("pid")
+            or teardown.get("child_rc") != 0 or teardown.get("stopped_reaped") is not True
+            or teardown.get("stop_signal") is not None):
+        raise ValueError("missing clean independent owner teardown evidence")
     pins = {k: v for k, v in stock.PINS.items() if k != "disk-qemu.vmdk"}
     if (proc.returncode != 0 or owner.get("qemu_rc") != 0 or not owner.get("stopped_reaped")
             or owner.get("status") != "GUEST_SHUTDOWN" or owner.get("nice") != 15
