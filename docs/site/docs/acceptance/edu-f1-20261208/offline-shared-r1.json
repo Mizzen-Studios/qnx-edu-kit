@@ -1,0 +1,68 @@
+{
+  "date_utc": "2026-12-08",
+  "baseline_ci": "https://github.com/Mizzen-Studios/qnx-edu-kit/actions/runs/48158094435",
+  "kind": "edu-f1-shared-boot-v1",
+  "tested_commit": "d8367223cdf95df6da7de56eef6358e412e9b5e5",
+  "fresh_boot_per_phase": false,
+  "correction_built_after_failure": false,
+  "owner_sha256": "b92f8ce5656aa2b0d29c565c3a4dcd488010b617aff149fb3762e621426b5c9f",
+  "serial_sha256": "0debb95a2e64ae40599dd0638f5ce7ac77ae67f29ce8bb14e3153aaa2e81d61b",
+  "stock_hashes": {
+    "ifs.bin": "68bbe1b49a9b723c09d152773ee323ec6ab576eb29de933bfe3f08fdae21c753",
+    "disk-qemu": "0aee00c281f8eeb5b02c66555ed9517e317bb1503002a19dbf2b0155de336532",
+    "qemu_options": "f72b3d8f85b7f82f03c8572d10369a212ef87dfd322c0cc882ed441261d770df",
+    "options": "340ec003fd11044e6eea2d2e39eae00f024bfc483b70dc05cb1cc239a06665f5",
+    "disk-qemu.vmdk": "1d01efe9cc8d4a418416d50fac0b2dc8f12100ac2912a1418286e1169528576e"
+  },
+  "observations": {
+    "wrong": "0fc105254797467a47b5ac0a4f27751c4961fcd0c47d49495ead5f9393229e13",
+    "correct": "6fce9123911edf9b50f739de0dc12e14a2a94a620d0799e623f64f5eecfd39ed",
+    "finish": "cd43cfe76ae0f5c3ec42506dc669e8cd0c215ab9bc86d96686cff93c3f98f238"
+  },
+  "offline_sdk_sha256": "3c634cdf600f11e63e2244082912c57a00cc24505b2cd7c72dc11a2a177253f9",
+  "status": "PASS",
+  "slots": {
+    "sdk_sessions": 1,
+    "target_boots": 1,
+    "retries": 0
+  },
+  "sdk": {
+    "guest_ram_mib": 1024,
+    "guest_vcpus": 1,
+    "nic": "none",
+    "host_caps": {
+      "cpu.max": "100000 100000",
+      "memory.max": "2147483648",
+      "memory.swap.max": "0"
+    },
+    "nice": 15,
+    "peak_cgroup_bytes": 1115570176
+  },
+  "target": {
+    "guest_ram_mib": 512,
+    "guest_vcpus": 1,
+    "nic": "none",
+    "host_caps": {
+      "cpu.max": "100000 100000",
+      "memory.max": "2147483648",
+      "memory.swap.max": "0"
+    },
+    "nice": 15,
+    "peak_cgroup_bytes": 516292608
+  },
+  "sdk_exit_checks": {
+    "owner_rc": 0,
+    "controller_rc": 0,
+    "qemu_rc": 0,
+    "stop_rc": 0,
+    "build_job_rc": 0
+  },
+  "sdk_guest_initiated_shutdown": true,
+  "builder_clean_exit_before_target": true,
+  "target_qemu_rc": 0,
+  "target_stopped_reaped": true,
+  "stock_inputs_unchanged": true,
+  "lease_free_after_run": true,
+  "qemu_processes_after_run": 0,
+  "scope": "Offline consolidated F1 only; both Step 3 variants were built before the target boot. This is not a strict learner chronology receipt."
+}

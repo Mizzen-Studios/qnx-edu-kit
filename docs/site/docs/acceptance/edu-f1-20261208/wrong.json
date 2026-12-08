@@ -1,0 +1,43 @@
+{
+  "tested_commit": "d8367223cdf95df6da7de56eef6358e412e9b5e5",
+  "baseline_ci": "https://github.com/Mizzen-Studios/qnx-edu-kit/actions/runs/48158094435",
+  "status": "FAIL",
+  "kind": "learner-stock-step3-v1",
+  "route": "stock-reuse-v1",
+  "observability": "slog2-v1",
+  "source_sha256": "57513ae291b25aaba1d298d2a83df329b27cb061e98dbbf6b239f5ef579369d5",
+  "object_sha256": "e4083866b3ea22e29e0ec3818815222b61fea6a93e30f8b597c1c805401e7657",
+  "binary_sha256": "45a90ee2fe6fa2a7482a7dc2460d2fe5380e6e1488fa17fd42c474715032a6ad",
+  "built_at": 1796763403.9426575,
+  "build_sequence": [
+    "compile -O0 -g0",
+    "link"
+  ],
+  "image_generation": false,
+  "build_driver_sha256": "26e4677b84382cb6b2a31c9ee6557dae9ec196ca21e921886b03f919f2c7ed19",
+  "phase": "wrong",
+  "checks": {
+    "binding": true,
+    "ordering": true,
+    "qnx_target": true,
+    "device_readback": false,
+    "exit_zero": true,
+    "finite_slog2": true,
+    "slog2_actual_mmio": true,
+    "serial_bytes_verified": true,
+    "inputs_unchanged": true
+  },
+  "expected": true,
+  "oracle_pass": false,
+  "started": 1796763592.259491,
+  "finished": 1796763593.2443416,
+  "output_sha256": "341a3c8e275426da367a3e16bf28ad6b87e205f9fec262e53b9972410d279ece",
+  "evidence": {
+    "device_id_hex": "010000ed",
+    "write_hex": "12345679",
+    "read_hex": "edcba986",
+    "expected_write_hex": "12345678",
+    "expected_read_hex": "edcba987",
+    "app_exit": 0
+  }
+}

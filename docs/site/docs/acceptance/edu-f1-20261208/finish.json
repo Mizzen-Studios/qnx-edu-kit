@@ -1,0 +1,50 @@
+{
+  "tested_commit": "d8367223cdf95df6da7de56eef6358e412e9b5e5",
+  "baseline_ci": "https://github.com/Mizzen-Studios/qnx-edu-kit/actions/runs/48158094435",
+  "status": "PASS",
+  "kind": "learner-stock-step6-v1",
+  "route": "stock-reuse-v1",
+  "observability": "pulse-slog2-v1",
+  "source_sha256": "95066adc76e0035aa34b42e86a33decd9b68892f92526447d13a469066691330",
+  "object_sha256": "ce9fe9818ff3d7c0aecce8c7baf5ff38e09ff2b71e3a75cc2679be73ff2ff69f",
+  "binary_sha256": "b2bfe044e4993fd12d2777912207a5c241a62df45ebd42beef3aeec6fdd12fdf",
+  "built_at": 1796763428.4505646,
+  "build_sequence": [
+    "compile -O0 -g0",
+    "link"
+  ],
+  "image_generation": false,
+  "build_driver_sha256": "26e4677b84382cb6b2a31c9ee6557dae9ec196ca21e921886b03f919f2c7ed19",
+  "phase": "finish",
+  "checks": {
+    "binding": true,
+    "ordering": true,
+    "qnx_target": true,
+    "normal_io": true,
+    "irq_completion": true,
+    "exit_zero": true,
+    "finite_slog2": true,
+    "pulse_handoff": true,
+    "bounded_slog2_config": true,
+    "slog2_irq": true,
+    "slog2_pulse": true,
+    "serial_bytes_verified": true,
+    "explicit_stock_irq": true,
+    "pathname_released": true,
+    "pathname_initially_free": true,
+    "daemon_reaped": true,
+    "inputs_unchanged": true
+  },
+  "expected": true,
+  "oracle_pass": true,
+  "started": 1796763701.9106143,
+  "finished": 1796763703.1104465,
+  "output_sha256": "1fa73e4fb911162c9b803bfa1b1aeb95a7466fb37640d05553a6001b8cdedc6a",
+  "evidence": {
+    "path": "/dev/edu",
+    "input": 10,
+    "result": 3628800,
+    "write_rc": 0,
+    "read_rc": 0
+  }
+}
