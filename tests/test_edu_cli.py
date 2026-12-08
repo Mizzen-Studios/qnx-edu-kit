@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
 spec = importlib.util.spec_from_file_location("edu_cli", ROOT / "tools/edu.py")
 edu = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(edu)
@@ -40,3 +41,69 @@ class EduCLI(unittest.TestCase):
         with patch.object(sys, "argv", ["edu.py", "--adapter", "relative", "doctor"]):
             with self.assertRaisesRegex(ValueError, "absolute"):
                 edu.main()
+
+
+class SplitHostCLI(unittest.TestCase):
+    def test_read_only_plan_never_enters_slot(self):
+        import edu_split
+        with tempfile.TemporaryDirectory() as parent:
+            work = Path(parent) / "fresh"
+            with patch.object(edu_split, "SplitHost") as host, \
+                 patch.object(sys, "argv", ["edu.py", "--adapter", "split-host", "--pinned",
+                                             parent, "--work", str(work), "accept-f1"]):
+                self.assertEqual(edu.main(), 0)
+                self.assertFalse(host.return_value.batch.called)
+                self.assertFalse(host.return_value.slot.called)
+                self.assertFalse(work.exists())
+
+    def test_batch_preserves_wrong_and_orders_all_native_gates(self):
+        from contextlib import nullcontext
+        import edu_split
+        with tempfile.TemporaryDirectory() as parent:
+            host = object.__new__(edu_split.SplitHost)
+            host.work = Path(parent) / "fresh"
+            receipt = host.work / "receipt"
+            order = []
+            def build(requests, fd):
+                self.assertEqual(fd, 7)
+                order.append(tuple((stage, p.name) for stage, p in requests))
+                if requests[0][1].name == "correct.c":
+                    self.assertEqual(requests[0][1].read_bytes(), (edu_split.FIXTURES / "correct.c").read_bytes())
+                else:
+                    self.assertFalse((host.work / "correct.c").exists())
+            with patch.object(host, "slot", return_value=nullcontext(7)) as slot, \
+                 patch.object(host, "build", side_effect=build), \
+                 patch.object(host, "run", side_effect=lambda stage, fd: (
+                     1 if len(order) == 1 else 0, receipt)), \
+                 patch.object(host, "check", side_effect=[1, 0, 0]), \
+                 patch.object(edu_split, "verify_wrong") as wrong, \
+                 patch.object(edu_split.subprocess, "check_output", side_effect=["sha", b""]):
+                host.batch()
+                slot.assert_called_once()
+                wrong.assert_called_once_with(1, receipt)
+                self.assertEqual([call.args for call in host.run.call_args_list],
+                                 [("step3", 7), ("step3", 7), ("step6", 7)])
+                self.assertEqual(order, [(("step3", "wrong.c"),),
+                                         (("step3", "correct.c"), ("step6", "finish.c"))])
+                self.assertEqual(json.loads((host.work / "batch.json").read_text())["status"], "PASS")
+
+    def test_wrong_gate_rejects_runtime_failure_and_wrong_values(self):
+        import edu_split
+        with tempfile.TemporaryDirectory() as parent:
+            r = Path(parent) / "native"
+            r.with_suffix(".log").write_text(edu_split.WRONG_ROW + "\nLEARNER_RC=0\n")
+            for checks, error, allowed in [
+                ({"device_readback": False, "exit_zero": True}, None, True),
+                ({"device_readback": False, "exit_zero": False}, None, False),
+                ({"device_readback": False, "exit_zero": True}, "timeout", False),
+            ]:
+                r.with_suffix(".json").write_text(json.dumps(
+                    {"success": False, "checks": checks, "error": error}))
+                if allowed:
+                    edu_split.verify_wrong(1, r)
+                else:
+                    with self.assertRaises(ValueError):
+                        edu_split.verify_wrong(1, r)
+            r.with_suffix(".log").write_text("LEARNER_RC=0\n")
+            with self.assertRaises(ValueError):
+                edu_split.verify_wrong(1, r)

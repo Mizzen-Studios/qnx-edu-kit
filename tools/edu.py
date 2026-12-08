@@ -36,11 +36,23 @@ def doctor(env):
     print("READY: tools found; no native acceptance")
 
 
+def check(attempt, manifest):
+    receipts = sorted(attempt.glob("native-*.json"))
+    if not receipts:
+        raise ValueError("no native observation for the current build")
+    receipt = receipts[-1]
+    result = json.loads(receipt.read_text())
+    if any(result.get(k) != manifest[k] for k in ("source_sha256", "binary_sha256")):
+        raise ValueError("receipt does not bind the current source/binary")
+    print(json.dumps(result["checks"], indent=2))
+    return 0 if result["success"] else 1
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--work", default=os.environ.get("EDU_WORK"))
     parser.add_argument("--adapter", default=os.environ.get("EDU_ADAPTER"),
-                        help="absolute path to operator-reviewed split-host driver")
+                        help="split-host, or an absolute path to an operator-reviewed driver")
     parser.add_argument("--pinned", type=Path, help="strictly reuse the approved historical stock directory")
     cmds = parser.add_subparsers(dest="action", required=True)
     for name in ("doctor", "image", "build", "run", "check"):
@@ -49,9 +61,16 @@ def main():
             command.add_argument("step", choices=STEPS)
         if name == "build":
             command.add_argument("--source", type=Path, required=True)
+    batch = cmds.add_parser("accept-f1", help="operator-approved split-host acceptance batch")
+    batch.add_argument("--execute", action="store_true", help="actually acquire the shared lease and launch guests")
     args = parser.parse_args()
     env = os.environ.get("EDU_SDP_ENV")
     work = lab.external(args.work) if args.work else None
+    if args.adapter == "split-host":
+        import edu_split
+        return edu_split.dispatch(args, work)
+    if args.action == "accept-f1":
+        raise ValueError("accept-f1 requires --adapter split-host")
     if args.adapter:
         driver = Path(args.adapter)
         if not driver.is_absolute() or not driver.is_file():
@@ -102,15 +121,7 @@ def main():
     source, attempt = Path(info["source"]), Path(info["attempt"])
     manifest = stock.verify_inputs(source, attempt, args.step)
     if args.action == "check":
-        receipts = sorted(attempt.glob("native-*.json"))
-        if not receipts:
-            raise ValueError("no native observation for the current build")
-        receipt = receipts[-1]
-        result = json.loads(receipt.read_text())
-        if any(result.get(k) != manifest[k] for k in ("source_sha256", "binary_sha256")):
-            raise ValueError("receipt does not bind the current source/binary")
-        print(json.dumps(result["checks"], indent=2))
-        return 0 if result["success"] else 1
+        return check(attempt, manifest)
     runtime = os.environ.get("XDG_RUNTIME_DIR")
     lock = os.environ.get("EDU_LEASE_PATH") or (str(Path(runtime) / "qnx-native.lock") if runtime else None)
     if not lock:

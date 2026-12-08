@@ -22,3 +22,37 @@ human completion, async, DMA IRQ, privilege, or restart claim follows.
 - **Output:** attempts are private; the raw serial may contain transfer bytes.
   Only commit sanitized, dated output explicitly bound to source. Exit 1
   indicates a failed check; exit 2 indicates a blocked invocation.
+
+## Split-host F1 acceptance (operator review required)
+
+`--adapter split-host` uses the existing capped SDK controller, the canonical
+shared lease, and exact `--pinned` artifacts. Its `doctor` and `image` actions
+only verify host files and hashes; neither starts the SDK or regenerates stock.
+For `build`, `run`, and `check`, use a private external work directory directly
+under the controller's shared mount. Set `EDU_CONTROLLER` to the absolute
+reviewed controller path, and optionally set `EDU_SDP_ENV` to the existing
+SDK guest environment path (default `/home/qnx/qnx800/qnxsdp-env.sh`).
+
+With `EDU_CONTROLLER`, `EDU_STOCK` and a **fresh** `EDU_WORK` set, preview:
+
+```sh
+python3 tools/edu.py --adapter split-host --pinned "$EDU_STOCK" \
+  --work "$EDU_WORK" accept-f1
+```
+
+After the operator reviews the exact commit and grants an exclusive slot,
+prefix the same command with `EDU_SPLIT_APPROVED=1` and append `--execute`.
+Do not wrap it in another lease. One canonical lock covers two sequential
+SDK sessions and three fresh target boots. Wait for SDK reaping and an
+empty queue before each native phase. Use the checked-in original C examples
+from the coherent November lab as inputs; **do not import its receipts**.
+Only after the wrong run shows actual 12345679→edcba986, application rc 0 and
+sole readback failure (CLI 1) does the batch create the one-constant correction.
+It requires corrected PASS, then fresh step6 PASS with the existing stock
+IRQ oracle and actual /dev/edu 10→3628800. Stop on any unexpected result;
+do not resubmit a timed-out queue request or reuse a case.
+
+Keep owner/queue logs, source/build hashes and all three native result bundles
+private. Report an exact dated commit and sanitized excerpts only after review;
+raw transfer logs and SDK artifacts must never be committed. Batch host tests
+and preflight are not native acceptance.
