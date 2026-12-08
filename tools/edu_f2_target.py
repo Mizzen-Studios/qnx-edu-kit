@@ -30,6 +30,11 @@ def require(output, *patterns):
             raise ValueError("missing native oracle: " + pattern)
 
 
+def require_target_identity(output):
+    # The pinned stock image's uname -m reports the machine, not the ELF ISA.
+    require(output, "F2_DIR_RC=0", r"F2_TARGET QNX 8\.0\.0 x86pc")
+
+
 def sense(request, name, text, seconds=30):
     marker = "F2_DONE_" + name
     return request(name, kind="send", text=text + "; echo " + marker,
@@ -133,10 +138,9 @@ def boot(host, fd, shared, elf_hashes):
         proc = subprocess.Popen(command, env=env, pass_fds=(fd,), stdout=log, stderr=subprocess.STDOUT)
         try:
             wait_for(lambda: serial.is_file() and b"Startup complete" in serial.read_bytes())
-            require(sense(request, "mkdir",
+            require_target_identity(sense(request, "mkdir",
                           f'mkdir {DIR}; echo F2_DIR_RC=$?; stty -echo; '
-                          'echo "F2_TARGET $(uname -s) $(uname -r) $(uname -m)"'),
-                    "F2_DIR_RC=0", r"F2_TARGET QNX .*x86_64")
+                          'echo "F2_TARGET $(uname -s) $(uname -r) $(uname -m)"'))
             for name, digest in elf_hashes.items():
                 target = DIR + "/" + name
                 request(name + "-transfer", kind="transfer", source=str(shared / name),

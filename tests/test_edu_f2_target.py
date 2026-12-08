@@ -9,6 +9,12 @@ import edu_f2_target as f2
 
 
 class F2Target(unittest.TestCase):
+    def test_stock_machine_identity_is_not_elf_isa(self):
+        f2.require_target_identity("F2_DIR_RC=0\r\nF2_TARGET QNX 8.0.0 x86pc\r\n")
+        for target in ("F2_TARGET QNX 8.0.0 x86_64", "F2_TARGET Linux 8.0.0 x86pc"):
+            with self.assertRaises(ValueError):
+                f2.require_target_identity("F2_DIR_RC=0\n" + target)
+
     def test_oracle_requires_exact_complete_rows(self):
         f2.require("ignored\r\nF2_FIRST_RC=0\r\n", "F2_FIRST_RC=0")
         for output in ("# echo F2_FIRST_RC=0", "F2_FIRST_RC=01", "F2_FIRST_RC=1"):
