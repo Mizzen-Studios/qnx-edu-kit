@@ -147,6 +147,7 @@ class SharedBootCLI(unittest.TestCase):
                  patch.object(shared, "target", return_value={"kind": "result"}) as target, \
                  patch("edu_split.SplitHost.build") as build:
                 host.build = build
+                build.side_effect = lambda *args, **kwargs: (work / "offline-sdk.json").write_text("{}")
                 shared.batch(host)
                 build.assert_called_once()
                 targets, fd = build.call_args.args

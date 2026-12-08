@@ -168,5 +168,7 @@ def batch(host):
             path.write_bytes(label_slog(data, label))
             requests.append((stage, path))
         bundles = host.build(requests, fd, prebuild=True)
+        sdk_sha = lab.sha(work / "offline-sdk.json")
         receipt = target(work, host.pinned, bundles, fd, revision)
+        receipt["offline_sdk_sha256"] = sdk_sha
     stock.save(work / "shared-batch.json", dict(receipt, status="PASS"))

@@ -62,6 +62,10 @@ class SplitHost:
         finally:
             os.close(fd)
 
+    def validate_offline(self):
+        import edu_offline_sdk
+        edu_offline_sdk.validate(self.controller.parent, self.work)
+
     def build(self, requests, fd, *, prebuild=False):
         self.idle()
         available_kib = next(int(line.split()[1]) for line in
@@ -97,9 +101,14 @@ class SplitHost:
         job = case / "job.sh"
         job.write_text("\n".join(lines) + "\n")
         env = dict(os.environ, EDU_STOCK_LEASE_FD=str(fd))
+        controller = self.controller
+        if prebuild:
+            import edu_offline_sdk
+            controller = edu_offline_sdk.stage(self.controller.parent, case)
+            env["EDU_LAB_DIR"] = str(case)
         with (case / "owner.private.log").open("w") as log:
             owner = subprocess.Popen([sys.executable, str(ROOT / "scripts/stock_sdk_owner.py"),
-                                      "--controller", str(self.controller), "--control", str(control)],
+                                      "--controller", str(controller), "--control", str(control)],
                                      env=env, pass_fds=(fd,), stdout=log, stderr=subprocess.STDOUT)
             try:
                 end = time.monotonic() + 620
@@ -110,11 +119,13 @@ class SplitHost:
                 if owner.poll() is not None:
                     raise ValueError("SDK owner exited before dispatch")
                 with (case / "queue.private.log").open("w") as queued:
-                    subprocess.run([sys.executable, str(self.controller), "exec", str(job), "600"],
-                                   check=True, timeout=620, stdout=queued, stderr=subprocess.STDOUT)
+                    subprocess.run([sys.executable, str(controller), "exec", str(job), "600"],
+                                   env=env if prebuild else None, check=True, timeout=620, stdout=queued, stderr=subprocess.STDOUT)
             finally:
                 (control / "STOP").write_text("end EDU SDK phase\n")
-                owner.wait(timeout=240)
+                owner_rc = owner.wait(timeout=240)
+        if prebuild:
+            offline = edu_offline_sdk.verify_stop(case, owner_rc, CAPS)
         receipt = json.loads((control / "sdk-owner.json").read_text())
         if (receipt.get("status") != "REQUESTED_STOP" or receipt.get("stopped_reaped") is not True
                 or receipt.get("caps") != CAPS or receipt.get("shutdown_resource_breach")
@@ -127,6 +138,9 @@ class SplitHost:
                 raise ValueError("guest build driver binding mismatch")
             if not prebuild:
                 stock.save(self.work / (stage + ".json"), {"source": str(source), "attempt": str(out)})
+        if prebuild:
+            stock.save(self.work / "offline-sdk.json",
+                       dict(offline, build_job_rc=0, case=case.name))
         return results
 
     def current(self, stage):
@@ -219,11 +233,12 @@ def dispatch(args, work):
         if work.exists():
             raise ValueError("batch requires a new private case")
         if args.shared_boot:
+            host.validate_offline()
             if args.execute:
                 from edu_shared_boot import batch
                 batch(host)
             else:
-                print("PLAN ONLY: one SDK prebuild and one shared target boot under one canonical lease; wrong → corrected → step6; no retry")
+                print("PLAN ONLY: one offline SDK prebuild with verified clean shutdown before one shared target boot; one canonical lease; wrong → corrected → step6; no retry")
             return 0
         if not args.execute:
             print("PLAN ONLY: one canonical lease; SDK wrong build → reap → wrong step3;"
