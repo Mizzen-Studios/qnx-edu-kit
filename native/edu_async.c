@@ -29,6 +29,8 @@ static struct edu_queue queue;
 static char latest[RESULT_MAX];
 static size_t latest_len;
 static int failed, sequence;
+static int trap_once, trap_held;
+static void start_next(void);
 static int pulse_coid = -1, pulse_code = -1;
 
 /* The lock serializes register launch against IST ack, and protects the
@@ -64,6 +66,12 @@ static void edu_ocb_free(iofunc_ocb_t *ocb)
         if (queue.slots[i].ocb == ocb) {
             int was_active = i == 0 && queue.active;
             (void)edu_cancel(&queue, i);
+            if (was_active && trap_held) {
+                trap_held = 0;
+                (void)edu_retire(&queue);
+                start_next();
+                continue;
+            }
             if (!was_active) continue;
         }
         ++i;
@@ -206,6 +214,19 @@ static int completion_pulse(message_context_t *ctp, int code, unsigned flags,
     irq_job.ready = 0;
     pthread_mutex_unlock(&irq_lock);
 
+    /* Step 8: withhold exactly one success reply, retaining the same
+     * reservation so unblock (or OCB teardown) can recover it. */
+    struct _msg_info info;
+    const struct edu_request *front = &queue.slots[0];
+    if (error == EOK && trap_once && same_sender(front, &info) &&
+        !(info.flags & _NTO_MI_UNBLOCK_REQ)) {
+        trap_once = 0;
+        trap_held = 1;
+        printf("EDU ASYNC trap missing MsgReply seq=%d result=%" PRIu32
+               " ack=%08" PRIx32 "\n", seq, result, ack);
+        return 0;
+    }
+
     struct edu_request req = edu_retire(&queue);
     if (error != EOK) {
         failed = 1;
@@ -220,7 +241,6 @@ static int completion_pulse(message_context_t *ctp, int code, unsigned flags,
     }
     printf("EDU ASYNC IRQ pulse seq=%d result=%" PRIu32 " ack=%08" PRIx32 "\n",
            seq, result, ack);
-    struct _msg_info info;
     if (same_sender(&req, &info)) {
         if (info.flags & _NTO_MI_UNBLOCK_REQ) {
             (void)MsgError(req.rcvid, EINTR);
@@ -248,6 +268,13 @@ static int edu_unblock(resmgr_context_t *ctp, io_pulse_t *msg, iofunc_ocb_t *bas
             (info.flags & _NTO_MI_UNBLOCK_REQ)) {
             (void)edu_cancel(&queue, i);
             (void)MsgError(rcvid, EINTR);
+            printf("EDU ASYNC unblock active=%d held=%d\n",
+                   i == 0 && queue.active, i == 0 && trap_held);
+            if (i == 0 && trap_held) {
+                trap_held = 0;
+                (void)edu_retire(&queue);
+                start_next();
+            }
             return _RESMGR_NOREPLY;
         }
     }
@@ -311,6 +338,7 @@ static int edu_write(resmgr_context_t *ctp, io_write_t *msg, iofunc_ocb_t *base)
         .input = value, .bytes = (size_t)requested,
     });
     if (error != EOK) return error;
+    if (trap_held) printf("EDU ASYNC queued depth=%zu\n", queue.count);
     start_next();
     return _RESMGR_NOREPLY;
 }
@@ -355,8 +383,17 @@ static int edu_read(resmgr_context_t *ctp, io_read_t *msg, iofunc_ocb_t *base)
 
 int main(int argc, char **argv)
 {
-    if (argc > 2 || (argc == 2 && strcmp(argv[1], "--pci-line") != 0))
-        return EXIT_FAILURE;
+    int pci_line = 0;
+    for (int i = 1; i < argc; ++i) {
+        if (!pci_line && strcmp(argv[i], "--pci-line") == 0)
+            pci_line = 1;
+        else if (!trap_once && strcmp(argv[i], "--lesson-missing-reply") == 0)
+            trap_once = 1;
+        else {
+            fputs("usage: edu_async [--pci-line] [--lesson-missing-reply]\n", stderr);
+            return EXIT_FAILURE;
+        }
+    }
     pci_err_t error = PCI_ERR_OK;
     pci_devhdl_t device = NULL;
     pci_ba_t bars[6] = {0};
@@ -423,8 +460,8 @@ int main(int argc, char **argv)
     error = pci_device_cfg_rd8(bdf, 0x3d, &config_pin);
     if (error != PCI_ERR_OK) goto pci_error;
     printf("EDU IRQ metadata api=%d config=%u pin=%u mode=%s\n",
-           irq, config_line, config_pin, argc == 2 ? "pci-line" : "pci-api");
-    if (argc == 2) {
+           irq, config_line, config_pin, pci_line ? "pci-line" : "pci-api");
+    if (pci_line) {
         if (config_line == 0 || config_line >= 16 || config_pin == 0 || config_pin > 4)
             goto done; /* Reject invalid legacy metadata; never guess or rewrite. */
         irq = config_line;
