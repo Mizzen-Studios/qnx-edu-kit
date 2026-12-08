@@ -18,12 +18,29 @@
 #include <unistd.h>
 
 #define MAP_BYTES 0x1000U
+static volatile uint32_t *regs = MAP_FAILED;
+#ifdef EDU_F3_RECOVERY
+#include "edu_f3_quiescence.h"
+static uint32_t f3_mmio_read(void *ctx, unsigned offset)
+{
+    (void)ctx;
+    return offset == F3_DMA_CMD
+        ? (uint32_t)*(volatile uint64_t *)(regs + offset / 4)
+        : regs[offset / 4];
+}
+
+static void f3_mmio_ack(void *ctx, uint32_t mask)
+{
+    (void)ctx;
+    regs[F3_ACK / 4] = mask;
+}
+#endif
+
 #define INPUT_MAX 3U
 #define RESULT_MAX 16U
 #define DEADLINE_NS UINT64_C(1000000000)
 #define WAKE_NS UINT64_C(100000000)
 
-static volatile uint32_t *regs = MAP_FAILED;
 /* Dispatch owns the queue, OCBs, result snapshots and all client replies. */
 static struct edu_queue queue;
 static char latest[RESULT_MAX];
@@ -121,7 +138,12 @@ static void *edu_ist(void *arg)
         if (woke) {
             uint32_t pending = regs[0x24/4];
             completed = (pending & 1U) && !(regs[8] & 1U);
+#ifdef EDU_F3_RECOVERY
+            if (pending & ~UINT32_C(1)) error = EIO;
+            if (!error && completed) regs[0x64/4] = 1U;
+#else
             if (pending) regs[0x64/4] = pending;
+#endif
             if (InterruptUnmask(0, id) < 0) error = errno;
         }
         if (error != EOK) irq_job.fatal = error;
@@ -468,7 +490,17 @@ int main(int argc, char **argv)
             goto done; /* Reject invalid legacy metadata; never guess or rewrite. */
         irq = config_line;
     }
+#ifdef EDU_F3_RECOVERY
+    struct f3_sample before, after;
+    int quiet = f3_quiesce(NULL, f3_mmio_read, f3_mmio_ack, &before, &after);
+    printf("EDU F3 QUIESCENCE pid=%ld before=%08" PRIx32 ",%08" PRIx32 ",%08" PRIx32
+           " after=%08" PRIx32 ",%08" PRIx32 ",%08" PRIx32 " ok=%d\n",
+           (long)getpid(), before.status, before.dma, before.pending,
+           after.status, after.dma, after.pending, quiet);
+    if (!quiet) goto done;
+#else
     regs[0x64/4] = 0xffffffffU;
+#endif
     chid = ChannelCreate(_NTO_CHF_UNBLOCK | _NTO_CHF_DISCONNECT);
     if (chid < 0) {
         perror("ChannelCreate");
@@ -500,17 +532,21 @@ int main(int argc, char **argv)
     attr.mount = &mount;
     config.nparts_max = 1;
     config.msg_max_size = 2048;
+#ifndef EDU_F3_RECOVERY
     attach_id = resmgr_attach(dispatch, &config, "/dev/edu", _FTYPE_ANY, 0,
                               &connect_funcs, &io_funcs, &attr);
     if (attach_id < 0) {
         perror("resmgr_attach");
         goto done;
     }
+#endif
+#ifndef EDU_F3_RECOVERY
     context = dispatch_context_alloc(dispatch);
     if (context == NULL) {
         perror("dispatch_context_alloc");
         goto done;
     }
+#endif
     pulse_coid = ConnectAttach(0, 0, chid, _NTO_SIDE_CHANNEL, 0);
     if (pulse_coid < 0) {
         perror("ConnectAttach");
@@ -531,6 +567,19 @@ int main(int argc, char **argv)
         fprintf(stderr, "EDU IST InterruptAttachThread: %s\n", strerror(thread_error));
         goto done;
     }
+#ifdef EDU_F3_RECOVERY
+    attach_id = resmgr_attach(dispatch, &config, "/dev/edu", _FTYPE_ANY, 0,
+                              &connect_funcs, &io_funcs, &attr);
+    if (attach_id < 0) {
+        perror("resmgr_attach");
+        goto done;
+    }
+    context = dispatch_context_alloc(dispatch);
+    if (!context) {
+        perror("dispatch_context_alloc");
+        goto done;
+    }
+#endif
     printf("EDU ASYNC ready irq=%d capacity=%u\n", irq_number, EDU_QUEUE_CAPACITY);
     for (;;) {
         dispatch_context_t *next = dispatch_block(context);
@@ -566,7 +615,9 @@ done:
         dispatch_destroy(dispatch); /* Also destroys chid. */
     else if (chid >= 0)
         ChannelDestroy(chid);
+#ifndef EDU_F3_RECOVERY
     if (regs != MAP_FAILED) regs[0x64/4] = 0xffffffffU;
+#endif
     if (regs != MAP_FAILED)
         munmap((void *)regs, MAP_BYTES);
     if (device != NULL)

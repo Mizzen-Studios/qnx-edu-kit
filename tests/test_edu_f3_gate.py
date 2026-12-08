@@ -1,0 +1,90 @@
+import copy
+import unittest
+
+from tools.edu_f3_gate import ORDER, digest, supervise
+
+PINS = dict(source_commit="a"*40, stock_sha256="b"*64, driver_sha256="c"*64,
+            observer_sha256="d"*64, owner_run="test", boot_id="test-boot")
+RAW = b"EDU CLIENT waiting pid=21 input=10\nEDU F3 write pid=21 rc=-1 errno=77 interrupted=0\n"
+
+
+class Owner:
+    def __init__(self):
+        self.raw = RAW
+        self.calls = []
+        self.rows = {name: dict(event=name, owner_run="test", boot_id="test-boot",
+                                monotonic_ns=i+1) for i, name in enumerate(ORDER)}
+        fields = (
+            dict(pid=20, procnto_pid=1, source_commit=PINS["source_commit"],
+                 stock_sha256=PINS["stock_sha256"], driver_readback_sha256=PINS["driver_sha256"]),
+            dict(pid=21, state="REPLY", driver_pid=20, pre_result_errno=11,
+                 qnx_eagain=11, trap_held_after_ack=True,
+                 observer_readback_sha256=PINS["observer_sha256"]),
+            dict(pid=20, signal="SIGKILL", exact_owned_child=True),
+            dict(pid=20, wait_signal="SIGKILL", endpoint_absent=True, pid_absent=True),
+            dict(pid=21, exit_status=3, signalled_by_owner=False, raw_sha256=digest(RAW)),
+            dict(owned_exclusive_pci=True, raw_row="EDU F3 QUIESCENCE pid=22 "
+                 "before=00000000,00000000,00000001 after=00000000,00000000,00000000 ok=1"),
+            dict(pid=22, driver_readback_sha256=PINS["driver_sha256"]),
+            dict(pid=22, sequence=1, ack=0, factorial=3628800),
+            dict(pid=23, driver_pid=22, sequence=1, write_rc=3, input=10,
+                 factorial=3628800, exit_status=0, observer_readback_sha256=PINS["observer_sha256"]),
+            dict(children_reaped=True, endpoint_absent=True, guest_clean_shutdown=True,
+                 owner_reaped=True, lease_released=True, procnto_pid=1,
+                 stock_sha256=PINS["stock_sha256"]),
+        )
+        for name, values in zip(ORDER, fields):
+            self.rows[name].update(values)
+
+    def observe(self, name, *, deadline, **kwargs):
+        self.calls.append(name)
+        return copy.deepcopy(self.rows[name])
+
+    def observer_log(self):
+        return self.raw
+
+    def abort(self, *, deadline):
+        self.calls.append("abort")
+
+
+class EduF3Gate(unittest.TestCase):
+    def run_policy(self, owner, clock=lambda: 100):
+        return supervise(owner, pins=PINS, errno_explanation={77: "synthetic only"}, clock=clock,
+                         source="SYNTHETIC_HOST")
+
+    def test_complete_sequence_never_claims_native_acceptance(self):
+        owner = Owner()
+        self.assertEqual(self.run_policy(owner)["native_acceptance"], "NOT_EVALUATED")
+        self.assertEqual(tuple(owner.calls), ORDER)
+
+    def test_gates_stop_before_next_action(self):
+        for event, field, bad, next_event in (
+            ("first_ready", "boot_id", "other", "observer_reply"),
+            ("observer_reply", "state", "RUNNING", "kill_owned_driver"),
+            ("old_driver_gone", "endpoint_absent", False, "observer_exit"),
+            ("observer_exit", "raw_sha256", "bad", "replacement_quiescent"),
+            ("replacement_quiescent", "owned_exclusive_pci", False, "replacement_ready"),
+            ("replacement_ready", "pid", 20, "replacement_irq"),
+        ):
+            with self.subTest(event=event):
+                owner = Owner()
+                owner.rows[event][field] = bad
+                with self.assertRaises(ValueError):
+                    self.run_policy(owner)
+                self.assertNotIn(next_event, owner.calls)
+                self.assertEqual(owner.calls[-1], "abort")
+
+    def test_interrupted_write_never_restarts(self):
+        owner = Owner()
+        owner.raw = RAW.replace(b"interrupted=0", b"interrupted=1")
+        owner.rows["observer_exit"]["raw_sha256"] = digest(owner.raw)
+        with self.assertRaises(ValueError):
+            self.run_policy(owner)
+        self.assertNotIn("replacement_quiescent", owner.calls)
+
+    def test_late_first_ready_aborts(self):
+        owner = Owner()
+        ticks = iter([0, 0, 0, 16, 16])
+        with self.assertRaises(ValueError):
+            self.run_policy(owner, lambda: next(ticks))
+        self.assertEqual(owner.calls, ["first_ready", "abort"])
