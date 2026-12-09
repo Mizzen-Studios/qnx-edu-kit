@@ -21,6 +21,8 @@ def main():
         if not disk.is_file(): raise ValueError('external disk absent')
     except (OSError,KeyError,ValueError) as error:
         print('BLOCKED:',error);return 2
+    if pathlib.Path("/home/ubuntu/qnx-host").exists():
+        print("BLOCKED: retired custom QNX launch on the managed host");return 2
     command=['systemd-run','--user','--scope','--quiet','-p','CPUQuota=100%','-p','MemoryMax=1G',
              'nice','-n','15','qemu-system-x86_64','-machine','pc,accel=tcg','-cpu','max',
              '-smp','1','-m','512','-display','none','-serial','stdio','-monitor','none',

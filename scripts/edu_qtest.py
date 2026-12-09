@@ -23,6 +23,8 @@ class Probe:
         self.irq = {}
         self.events = []
         path = str(self.directory/'qmp.sock')
+        if Path("/home/ubuntu/qnx-host").exists():
+            raise ValueError("retired qtest launch on the managed QNX host")
         self.args = ['qemu-system-x86_64','-machine','pc','-accel','tcg,thread=single',
                      '-S','-display','none','-nodefaults','-m','512M','-nic','none',
                      '-device','edu,addr=04.0'+('' if mask is None else ',dma_mask='+hex(mask)),

@@ -62,6 +62,8 @@ def checks(output,m,control,owner,approved=None):
     return base
 
 def run(source,bundle,stock,receipt,stage,timeout=600,provenance=None,owner_sha256=None, *, generated=None):
+    if Path("/home/ubuntu/qnx-host").exists():
+        raise ValueError("retired native launch on the managed QNX host")
     if not 60<=timeout<=900: raise ValueError('stock timeout must be60..900')
     if os.environ.get('EDU_NATIVE_LEASE')!='granted': raise ValueError('explicit sole lease grant required')
     inputs = (lambda: {n: {'path': str(Path(stock)/n), 'sha256': lab.sha(Path(stock)/n)} for n in generated}) if generated is not None else lambda: stock_inputs(stock,provenance,owner_sha256)

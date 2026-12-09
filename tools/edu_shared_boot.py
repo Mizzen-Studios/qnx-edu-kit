@@ -83,6 +83,8 @@ def observe(request, phase, stage, label, source, bundle, control):
 
 
 def target(work, pinned, bundles, fd, revision):
+    if Path("/home/ubuntu/qnx-host").exists():
+        raise ValueError("retired native launch on the managed QNX host")
     assets = stock.stock_inputs(pinned)
     control = work / "shared-control"
     queue = control / "queue"

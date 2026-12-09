@@ -31,7 +31,7 @@ def main():
         parser.error("--echo-enabled uses an unprivileged host PTY, not --linux-chroot")
     build = args.build.read_bytes()
     pins = json.loads(build)["elf_sha256"]
-    from edu_f2_target import DIR
+    from edu_f2_target import DIR, implementation_hashes
     os.umask(0o077)
     names = ("edu_async", "edu_async_client")
     if set(pins) != set(names):
@@ -39,7 +39,8 @@ def main():
     args.receipt.mkdir(mode=0o700)
     report = {"scope": "HOST_LINUX_TTY_NOT_QNX", "status": "FAILED", "files": {},
               "build_receipt_sha256": hashlib.sha256(build).hexdigest(),
-              "echo_enabled": args.echo_enabled}
+              "echo_enabled": args.echo_enabled,
+              "implementation_sha256": implementation_hashes()}
     deadline = time.monotonic() + 900
     targets = []
     master, slave = pty.openpty()

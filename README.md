@@ -1,5 +1,11 @@
 # Learn to write a QNX device driver
 
+**Managed QNX host:** Native and SDK launch recipes below are historical
+or standalone. Do not run them on the shared host. Only the
+[guarded F2 R4 route](docs/f2-r4-payload-gate.md) is a current managed-host
+candidate, and it requires coordinated cutover and separate approval.
+
+
 For programmers who know C and are new to QNX. Build a driver for a virtual
 device, break it on purpose, and learn why a program can succeed while the
 device still gives the wrong answer.

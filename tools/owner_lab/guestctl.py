@@ -37,6 +37,8 @@ def request(cmd):
     if 'return' in data or 'error' in data:return data
   call({'execute':'qmp_capabilities'});return call({'execute':cmd})
 mode=sys.argv[1]
+if mode in ('run','start','exec') and Path('/home/ubuntu/qnx-host').exists():
+ raise SystemExit('retired SDK start/run/exec on the managed QNX host')
 if mode=='run':
  root=Path('/sys/fs/cgroup')
  relative=next(line.split(':',2)[2] for line in Path('/proc/self/cgroup').read_text().splitlines() if line.startswith('0::'))

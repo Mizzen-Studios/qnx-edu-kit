@@ -97,50 +97,23 @@ class OfflineSDK(unittest.TestCase):
                             offline.verify_stop(case, owner_rc, CAPS)
 
 
-    def test_failed_build_or_shutdown_never_reaches_target(self):
-        from subprocess import CalledProcessError, TimeoutExpired
-
-        for failure in ("readiness", "queue", "owner-timeout", "shutdown"):
-            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as tmp:
-                host = object.__new__(SplitHost)
-                host.share = Path(tmp)
-                host.controller = Path(tmp) / "guestctl.py"
-                host.work = Path(tmp) / "fresh"
-                host.pinned = Path(tmp)
-                host.guest_env = "/mock/sdp"
-                owner = MagicMock()
-                owner.poll.return_value = None
-                owner.wait.return_value = 0
-                if failure == "owner-timeout":
-                    owner.wait.side_effect = TimeoutExpired("owner", 240)
-
-                def launch(argv, **kwargs):
-                    control = Path(argv[-1])
-                    self.assertEqual(kwargs["env"]["EDU_LAB_DIR"], str(control.parent))
-                    if failure != "readiness":
-                        (control / "SDK_READY").touch()
-                    return owner
-
-                with patch.object(shared.subprocess, "check_output", side_effect=["sha", b""]), \
-                     patch.object(host, "slot", return_value=nullcontext(9)), \
-                     patch.object(host, "idle"), \
-                     patch("edu_split.subprocess.Popen", side_effect=launch), \
-                     patch("edu_split.subprocess.run") as queue, \
-                     patch("edu_split.time.monotonic", side_effect=[0, 621]), \
-                     patch.object(offline, "verify_stop", side_effect=ValueError("shutdown failed") if failure == "shutdown" else None,
-                                  return_value={}) as stop, \
-                     patch.object(shared, "target") as target:
-                    if failure == "queue":
-                        queue.side_effect = CalledProcessError(124, "queue")
-                    with self.assertRaises((ValueError, CalledProcessError, TimeoutExpired)):
-                        shared.batch(host)
-                    target.assert_not_called()
-                    owner.wait.assert_called_once_with(timeout=240)
-                    if failure == "readiness":
-                        queue.assert_not_called()
-                    else:
-                        self.assertEqual(queue.call_args.kwargs["timeout"], 620)
-                    self.assertEqual(stop.call_count, int(failure in ("readiness", "queue", "shutdown")))
-                    self.assertEqual(json.loads((host.work / "shared-batch.json").read_text())["status"],
-                                     "NOT_COMPLETE")
-                    self.assertTrue(next(host.work.glob("sdk-*/control/STOP")).is_file())
+    def test_retired_sdk_dispatch_never_reaches_queue_or_target(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            host = object.__new__(SplitHost)
+            host.share = Path(tmp)
+            host.work = Path(tmp) / "fresh"
+            host.pinned = Path(tmp)
+            host.guest_env = "/mock/sdp"
+            with patch.object(shared.subprocess, "check_output", side_effect=["sha", b""]), \
+                 patch.object(host, "slot", return_value=nullcontext(9)), \
+                 patch.object(host, "idle"), \
+                 patch("edu_split.subprocess.Popen") as owner, \
+                 patch("edu_split.subprocess.run") as queue, \
+                 patch.object(shared, "target") as target:
+                with self.assertRaisesRegex(ValueError, "retired EDU split-host SDK dispatch"):
+                    shared.batch(host)
+                target.assert_not_called()
+                owner.assert_not_called()
+                queue.assert_not_called()
+                self.assertEqual(json.loads((host.work / "shared-batch.json").read_text())["status"],
+                                 "NOT_COMPLETE")

@@ -5,5 +5,9 @@ if [ "$#" -eq 0 ]; then
     echo "Usage: $0 COMMAND [ARG ...]" >&2
     exit 2
 fi
+if [ -e /home/ubuntu/qnx-host ]; then
+  echo 'retired standalone capped launcher on the managed QNX host' >&2
+  exit 2
+fi
 command -v systemd-run >/dev/null
 exec systemd-run --user --scope --quiet -p CPUQuota=200% -p MemoryMax=4G nice -n 15 "$@"

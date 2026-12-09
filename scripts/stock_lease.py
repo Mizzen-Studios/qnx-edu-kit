@@ -3,6 +3,8 @@ import fcntl, os
 from pathlib import Path
 LOCK=Path('/home/ubuntu/qnx-host/native-test.lock')
 def acquire(path=LOCK):
+ if Path(path).resolve() == LOCK.resolve():
+  raise ValueError("raw acquisition of the shared QNX lock is retired")
  fd=os.open(path,os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
  try: fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
  except BaseException:

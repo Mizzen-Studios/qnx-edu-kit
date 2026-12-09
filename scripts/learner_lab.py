@@ -232,9 +232,14 @@ def caps(pid):
         raise ValueError('effective QEMU cap invalid')
     return cap
 
+def managed_host():
+    return Path("/home/ubuntu/qnx-host").exists()
+
 def run(source, bundle, disk, receipt, timeout=180, stage="step3"):
     if type(timeout) is not int or not 1 <= timeout <= 900:
         raise ValueError("native timeout must be 1..900 seconds; caps are unchanged")
+    if managed_host():
+        raise ValueError("retired native launch on the managed QNX host")
     bundle = external(bundle)
     m = verify_inputs(source, bundle, stage)
     if not Path(disk).is_file():

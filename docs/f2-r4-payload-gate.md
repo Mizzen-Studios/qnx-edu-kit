@@ -25,3 +25,44 @@ missing/double ACK, short readback or teardown uncertainty is a stop, not a
 retry or fallback. A target pass still needs both same-boot byte-exact
 readbacks before execution, the complete native oracle, guest-initiated
 shutdown and matching durable owner teardown evidence.
+
+## Managed host cutover
+
+R4 uses the standalone shared guard specified in CANopy's
+[qnx-host-guard-cutover.md](https://github.com/Mizzen-Studios/canopy-qnx/blob/f9c83ca/docs/qnx-host-guard-cutover.md).
+The capped 1,020-second user service starts the guard, which supervises
+the complete target transaction for at most 1,010 seconds, including
+the guard's separate teardown allowance. The target owner stays in that
+same service subtree and uses a controller-lifetime pipe, not a lease
+descriptor. Missing guard, journal, guard verdict, owner teardown or
+service-subtree evidence is not success. Do not rerun a refused or
+ambiguous dispatch without reviewing the original receipts.
+
+After coordinated cutover and separate boot authorization, use a fresh
+private work directory directly under the controller share, containing
+only the reviewed retained build receipt and matching SDK evidence/build
+tree. Do not reuse a work directory containing `native-control`. No SDK
+startup or rebuild is needed. Prepare a fresh echo-enabled proof using
+the current checkout as above. With `R4_WORK`, `STOCK`, `STAGING_RESULT`
+(the new proof's `result.json`), `SERVICE_RECEIPT` (not yet existing), and
+the existing absolute `EDU_CONTROLLER` set:
+
+```sh
+env -u EDU_LEASE_PATH -u EDU_STOCK_LEASE_FD -u EDU_STOCK_LOCAL_LOCK \
+  EDU_SPLIT_APPROVED=1 EDU_CONTROLLER="$EDU_CONTROLLER" \
+  python3 tools/edu_f2_target.py --execute-target --work "$R4_WORK" \
+  --pinned "$STOCK" --staging-result "$STAGING_RESULT" \
+  --service-receipt "$SERVICE_RECEIPT"
+python3 tools/bounded_runner.py collect "$SERVICE_RECEIPT" --wait 30
+```
+
+Check `guard-verified.json`, `reaped.json`, and the original owner and
+target receipts. Repeated collection is readback, not a new launch.
+
+Old split-host native/SDK execution routes are retired. Standalone
+QEMU/qtest routes are not managed-host entrypoints; offline host tests,
+provenance checks and build/plan documentation are retained. Repository
+history, older external copies and arbitrary local/operator dispatch
+are outside this source gate and must stay disabled on the shared host.
+Inspect and quarantine unresolved SDK queue files before admission;
+historical `.running` files are not terminal proof.

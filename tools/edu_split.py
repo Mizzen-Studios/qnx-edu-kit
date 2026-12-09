@@ -1,5 +1,4 @@
 """Pinned split-host adapter; the installed controller owns SDK guest lifecycle."""
-from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
@@ -44,24 +43,8 @@ class SplitHost:
         if not no_qemu() or not lease.queue_clear(self.controller.parent):
             raise ValueError("QEMU active or unresolved SDK queue; inspect without retry")
 
-    @contextmanager
     def slot(self):
-        if os.environ.get("EDU_SPLIT_APPROVED") != "1":
-            raise ValueError("native work requires operator review and EDU_SPLIT_APPROVED=1")
-        if os.environ.get("EDU_LEASE_PATH") != str(lease.LOCK):
-            raise ValueError(f"split-host execution requires EDU_LEASE_PATH={lease.LOCK}")
-        if os.environ.get("EDU_STOCK_LEASE_FD") is not None or os.environ.get("EDU_STOCK_LOCAL_LOCK") is not None:
-            raise ValueError("split-host owns the canonical lock; remove inherited lease and lock overrides")
-        if lease.LOCK.resolve(strict=True) != lease.LOCK or not lease.LOCK.is_file():
-            raise ValueError("canonical lease must already exist as a regular, non-symlink file")
-        fd = lease.acquire(lease.LOCK)
-        try:
-            self.idle()
-            yield fd
-            self.idle()
-        finally:
-            os.close(fd)
-
+        raise ValueError("retired split-host guest launch; only guarded F2 R4 is supported on the managed host")
     def validate_offline(self):
         import edu_offline_sdk
         edu_offline_sdk.validate(self.controller.parent, self.work)
@@ -115,54 +98,7 @@ class SplitHost:
         return results
 
     def run_build_job(self, case, lines, fd, *, offline_build):
-        self.idle()
-        control = case / "control"
-        offline = None
-        job = case / "job.sh"
-        job.write_text("\n".join(lines) + "\n")
-        env = dict(os.environ, EDU_STOCK_LEASE_FD=str(fd))
-        controller = self.controller
-        if offline_build:
-            import edu_offline_sdk
-            controller = edu_offline_sdk.stage(self.controller.parent, case)
-            env["EDU_LAB_DIR"] = str(case)
-        job_error = None
-        with (case / "owner.private.log").open("w") as log:
-            owner = subprocess.Popen([sys.executable, str(ROOT / "scripts/stock_sdk_owner.py"),
-                                      "--controller", str(controller), "--control", str(control)],
-                                     env=env, pass_fds=(fd,), stdout=log, stderr=subprocess.STDOUT)
-            try:
-                end = time.monotonic() + 620
-                while not (control / "SDK_READY").is_file():
-                    if owner.poll() is not None or time.monotonic() >= end:
-                        raise ValueError("SDK did not become ready; inspect original owner logs")
-                    time.sleep(1)
-                if owner.poll() is not None:
-                    raise ValueError("SDK owner exited before dispatch")
-                with (case / "queue.private.log").open("w") as queued:
-                    subprocess.run([sys.executable, str(controller), "exec", str(job), "600"],
-                                   env=env if offline_build else None, check=True, timeout=620, stdout=queued, stderr=subprocess.STDOUT)
-            except (ValueError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
-                if not offline_build:
-                    raise
-                job_error = exc
-            finally:
-                (control / "STOP").write_text("end EDU SDK phase\n")
-                owner_rc = owner.wait(timeout=240)
-        if offline_build:
-            offline = edu_offline_sdk.verify_stop(case, owner_rc, CAPS)
-            if job_error is not None:
-                stock.save(case / "offline-build-failure.json",
-                           dict(offline, build_job_rc=getattr(job_error, "returncode", None),
-                                error_type=type(job_error).__name__))
-                raise job_error
-        receipt = json.loads((control / "sdk-owner.json").read_text())
-        if (receipt.get("status") != "REQUESTED_STOP" or receipt.get("stopped_reaped") is not True
-                or receipt.get("caps") != CAPS or receipt.get("shutdown_resource_breach")
-                or receipt.get("owner_child_rc") != 0):
-            raise ValueError("SDK stop/reap or caps not verified")
-        self.idle()
-        return offline
+        raise ValueError("retired EDU split-host SDK dispatch; no guarded SDK owner is implemented")
 
     def current(self, stage):
         state = json.loads((self.work / (stage + ".json")).read_text())

@@ -14,6 +14,8 @@ from edu_f2_native import PIN, SOURCES, BINARIES, digest, verify_elf
 from edu_offline_sdk import verify_stop
 from edu_split import ROOT, CAPS, SplitHost
 import learner_stock as stock
+import edu_host_guard as guard
+from bounded_runner import put
 
 DIR = "/data/edu-f2"
 DRIVER = DIR + "/edu_async"
@@ -104,14 +106,21 @@ def exercise(request):
     detach(request, "trap-stop")
 
 
-def boot(host, fd, shared, elf_hashes):
+def guarded_idle(host):
     host.idle()
+    queue = host.share / "queue"
+    if any(p.name.endswith((".running", ".tmp", ".sh")) for p in queue.iterdir()):
+        raise ValueError("unresolved SDK queue material; reconcile or quarantine without retry")
+
+
+def boot(host, shared, elf_hashes):
+    guard.require()
+    guarded_idle(host)
     control = host.work / "native-control"
     queue = control / "queue"
     queue.mkdir(parents=True)
     serial = control / "serial.private"
     deadline = time.monotonic() + 900
-    env = dict(os.environ, EDU_STOCK_LEASE_FD=str(fd))
     command = [sys.executable, str(ROOT / "scripts/stock_console.py"), "--stock", str(host.pinned),
                "--overlay", str(control / "state.qcow2"), "--control", str(control), "--timeout", "900"]
 
@@ -136,8 +145,8 @@ def boot(host, fd, shared, elf_hashes):
         reader, writer = os.pipe()
         try:
             try:
-                proc = subprocess.Popen(command + ["--controller-fd", str(reader)], env=env,
-                                        pass_fds=(fd, reader), stdout=log, stderr=subprocess.STDOUT)
+                proc = subprocess.Popen(command + ["--controller-fd", str(reader)],
+                                        pass_fds=(reader,), stdout=log, stderr=subprocess.STDOUT)
             finally:
                 os.close(reader)
         except BaseException:
@@ -178,7 +187,9 @@ def boot(host, fd, shared, elf_hashes):
             or owner.get("raw_serial_sha256") != hashlib.sha256(serial.read_bytes()).hexdigest()):
         raise ValueError("native owner custody check failed")
     stock.stock_inputs(host.pinned)
-    host.idle()
+    if any(queue.glob("*.json")) or any(queue.glob("*.tmp")):
+        raise ValueError("unconsumed native queue; preserve for investigation")
+    guarded_idle(host)
     return owner
 
 
@@ -206,50 +217,112 @@ def bound_build(host):
     return build, shared
 
 
+R2_BUILD = "99b13d71a7cb2751ec729c0ffba1833e7bb59abc8960c5c956be221142c46371"
+R4_FILES = {"edu_async": (174664, 912), "edu_async_client": (66464, 349)}
+
+
+def implementation_hashes():
+    return {name: digest((ROOT / name).read_bytes()) for name in (
+        "tools/edu_f2_target.py", "tools/rehearse_f2_staging.py",
+        "scripts/stock_console.py", "scripts/edu_fast_stage.py",
+        "scripts/stock_console_io.py", "scripts/serial_readback.py",
+        "scripts/edu_host_guard.py", "tools/bounded_runner.py")}
+
+
+def verify_rehearsal(host, build, path):
+    proof = json.loads(path.read_text())
+    if (digest((host.work / "f2-build.json").read_bytes()) != R2_BUILD
+            or proof.get("build_receipt_sha256") != R2_BUILD
+            or proof.get("implementation_sha256") != implementation_hashes()
+            or proof.get("scope") != "HOST_LINUX_TTY_NOT_QNX"
+            or proof.get("status") != "VERIFIED"
+            or proof.get("echo_enabled") is not True
+            or proof.get("shell_reaped") is not True
+            or proof.get("destinations_absent") is not True
+            or proof.get("echoed_commands") != 1265
+            or set(proof.get("files", {})) != set(R4_FILES)):
+        raise ValueError("R4 rehearsal binding failed")
+    for name, (size, acks) in R4_FILES.items():
+        item = proof["files"][name]
+        if (item["target"], item["bytes"], item["acks"], item["sha256"],
+                item["chunk_bytes"], item["max_command_bytes"],
+                item["verified_before_execution"]) != (
+                f"{DIR}/{name}", size, acks, build["elf_sha256"][name], 192, 896, True):
+            raise ValueError("R4 ELF rehearsal binding failed")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--work", type=Path, required=True)
     parser.add_argument("--pinned", type=Path, required=True)
     parser.add_argument("--execute-target", action="store_true")
+    parser.add_argument("--staging-result", type=Path)
     parser.add_argument("--service-receipt", type=Path)
     parser.add_argument("--service-worker", action="store_true")
+    parser.add_argument("--guard-worker", action="store_true")
     args = parser.parse_args()
-    host = SplitHost(args.work.resolve(), args.pinned)
-    host.idle()
-    if (host.work / "native-control").exists():
-        raise ValueError("target control already exists: no retry")
-    build, shared = bound_build(host)
+    if args.service_worker and args.guard_worker:
+        parser.error("internal worker modes are exclusive")
+
+    def preflight():
+        host = SplitHost(args.work.resolve(), args.pinned)
+        host.idle()
+        if (host.work / "native-control").exists():
+            raise ValueError("target control already exists: no retry")
+        build, shared = bound_build(host)
+        if args.staging_result is not None:
+            verify_rehearsal(host, build, args.staging_result)
+        return host, build, shared
+
     if not args.execute_target:
+        if args.service_worker or args.guard_worker:
+            parser.error("internal worker mode requires execution")
+        preflight()
         print("F2 target pins verified; no lease or boot")
         return
-    if args.service_receipt is None:
-        parser.error("--execute-target requires --service-receipt")
+    if args.service_receipt is None or args.staging_result is None:
+        parser.error("--execute-target requires --service-receipt and --staging-result")
+    if os.environ.get("EDU_SPLIT_APPROVED") != "1":
+        parser.error("separate operator approval and EDU_SPLIT_APPROVED=1 required")
+    if any(k in os.environ for k in ("EDU_STOCK_LEASE_FD", "EDU_STOCK_LOCAL_LOCK", "EDU_LEASE_PATH")):
+        parser.error("legacy lock settings are forbidden")
     receipt = args.service_receipt.resolve()
-    if not args.service_worker:
+    argv = [sys.executable, str(Path(__file__).resolve()),
+            "--work", str(args.work.resolve()), "--pinned", str(args.pinned.resolve()),
+            "--execute-target", "--service-receipt", str(receipt),
+            "--staging-result", str(args.staging_result.resolve())]
+    if not args.service_worker and not args.guard_worker:
+        preflight()
+        if not os.access(guard.GUARD, os.X_OK):
+            raise ValueError("shared guard not installed")
         from bounded_runner import launch
-        print(launch(receipt, 1020, [sys.executable, str(Path(__file__).resolve()),
-              "--work", str(args.work.resolve()), "--pinned", str(args.pinned.resolve()),
-              "--execute-target", "--service-worker", "--service-receipt", str(receipt)],
+        print(launch(receipt, 1020, [*argv, "--service-worker"],
               env={k: os.environ[k] for k in ("EDU_CONTROLLER", "EDU_SDP_ENV",
-                   "EDU_SPLIT_APPROVED", "EDU_LEASE_PATH") if k in os.environ}))
+                   "EDU_SPLIT_APPROVED") if k in os.environ}))
         return
     start = json.loads((receipt / "started.json").read_text())
     cgroup = next(line[3:] for line in Path("/proc/self/cgroup").read_text().splitlines()
                   if line.startswith("0::"))
-    if start["pid"] != os.getpid() or start["cgroup"] != cgroup:
-        raise ValueError("target worker must be the detached service main process")
-    with host.slot() as fd:
-        available = next(int(line.split()[1]) for line in Path("/proc/meminfo").read_text().splitlines()
-                         if line.startswith("MemAvailable:"))
-        if available * 1024 < 2147483648 + 67108864:
-            raise ValueError("insufficient actual host memory headroom")
-        if any(shutil.which(cmd) is None for cmd in ("qemu-system-x86_64", "qemu-img")):
-            raise ValueError("missing required capped target launcher")
-        if sys.flags.optimize or os.getenv("PYTHONOPTIMIZE", "") not in ("", "0"):
-            raise ValueError("stock owner requires assertions")
-        stock.stock_inputs(host.pinned)
-        build, shared = bound_build(host)
-        boot(host, fd, shared, build["elf_sha256"])
+    if start["cgroup"] != cgroup:
+        raise ValueError("worker outside captured capped service")
+    if args.service_worker:
+        if start["pid"] != os.getpid():
+            raise ValueError("guard adapter must be the service main process")
+        verdict = guard.run(receipt, 1010, [*argv, "--guard-worker"])
+        put(receipt / "guard-verified.json", verdict)
+        return
+    token = guard.require()
+    put(receipt / "guard-attempt.json", {"attempt": token})
+    host, build, shared = preflight()
+    available = next(int(line.split()[1]) for line in Path("/proc/meminfo").read_text().splitlines()
+                     if line.startswith("MemAvailable:"))
+    if available * 1024 < 2147483648 + 67108864:
+        raise ValueError("insufficient actual host memory headroom")
+    if any(shutil.which(cmd) is None for cmd in ("qemu-system-x86_64", "qemu-img")):
+        raise ValueError("missing required capped target launcher")
+    if sys.flags.optimize or os.getenv("PYTHONOPTIMIZE", "") not in ("", "0"):
+        raise ValueError("stock owner requires assertions")
+    boot(host, shared, build["elf_sha256"])
 
 
 if __name__ == "__main__":

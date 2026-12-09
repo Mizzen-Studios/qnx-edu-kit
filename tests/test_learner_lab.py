@@ -107,7 +107,7 @@ class LearnerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp)
             disk = p/'disk'; disk.write_text('external disk')
-            with patch.object(lab,'verify_inputs',return_value={}), patch.dict(lab.os.environ,
+            with patch.object(lab,'managed_host',return_value=False), patch.object(lab,'verify_inputs',return_value={}), patch.dict(lab.os.environ,
                     {'EDU_NATIVE_LEASE':'granted','EDU_NATIVE_LOCK':str(p/'lock')}):
                 with self.assertRaisesRegex(ValueError,'lock is free'):
                     lab.run(p/'source',p,disk,p/'receipt')

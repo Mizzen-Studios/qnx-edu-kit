@@ -76,6 +76,8 @@ def main():
         driver = Path(args.adapter)
         if not driver.is_absolute() or not driver.is_file():
             raise ValueError("adapter must be an absolute, existing executable")
+        if Path("/home/ubuntu/qnx-host").exists():
+            raise ValueError("external adapters are not admitted on the managed host")
         return subprocess.call([str(driver), *sys.argv[1:]], cwd=ROOT)
     if args.action == "doctor":
         doctor(env)
@@ -123,6 +125,8 @@ def main():
     manifest = stock.verify_inputs(source, attempt, args.step)
     if args.action == "check":
         return check(attempt, manifest)
+    if Path("/home/ubuntu/qnx-host").exists():
+        raise ValueError("retired native launch on the managed QNX host")
     runtime = os.environ.get("XDG_RUNTIME_DIR")
     lock = os.environ.get("EDU_LEASE_PATH") or (str(Path(runtime) / "qnx-native.lock") if runtime else None)
     if not lock:
