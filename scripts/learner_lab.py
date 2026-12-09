@@ -233,7 +233,10 @@ def caps(pid):
     return cap
 
 def managed_host():
-    return Path("/home/ubuntu/qnx-host").exists()
+    try:
+        return Path("/home/ubuntu/qnx-host").exists()
+    except OSError:
+        return True  # ambiguous host identity is not standalone admission
 
 def run(source, bundle, disk, receipt, timeout=180, stage="step3"):
     if type(timeout) is not int or not 1 <= timeout <= 900:
