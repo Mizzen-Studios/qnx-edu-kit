@@ -3,7 +3,7 @@
 from hashlib import sha256
 import re
 
-from tools.edu_f3_observation import write_observation
+from tools.edu_f3_observation import held_write, owner_wait, write_observation
 
 QUIET = re.compile(
     r"EDU F3 QUIESCENCE pid=([1-9][0-9]*) before=([0-9a-f]{8}),"
@@ -71,6 +71,9 @@ def evaluate(events, observer_log, *, pins, errno_explanation, source):
             and held.get("pre_result_errno") == held.get("qnx_eagain")
             and type(held.get("qnx_eagain")) is int and held["qnx_eagain"] > 0
             and held.get("trap_held_after_ack") is True, "observer not proven held")
+    if source == "QNX_SERIAL":
+        held_write(held["driver_log"], held["waiting_log"], held["pidin_threads"],
+                   observer_pid=writer)
     require(kill["pid"] == gone["pid"] == old and kill.get("signal") == "SIGKILL"
             and kill.get("exact_owned_child") is True and gone.get("wait_signal") == "SIGKILL"
             and gone.get("endpoint_absent") is True
@@ -83,6 +86,13 @@ def evaluate(events, observer_log, *, pins, errno_explanation, source):
     require(obs["outcome"] == "FAILED_WRITE" and obs["errno"] in errno_explanation
             and obs["errno"] != held["qnx_eagain"],
             "not a reviewed process-death write errno")
+    if source == "QNX_SERIAL":
+        require(type(pins.get("qnx_sigkill")) is int and pins["qnx_sigkill"] > 0,
+                "missing numeric QNX SIGKILL pin")
+        owner_wait(gone["owner_row"], step="stop-trap", pid=old,
+                   kind="signal", code=pins["qnx_sigkill"])
+        owner_wait(failed["owner_row"], step="collect-observer", pid=writer,
+                   kind="exit", code=3)
     match = QUIET.fullmatch(quiet.get("raw_row", ""))
     require(match and int(match[1]) == new and quiet.get("owned_exclusive_pci") is True,
             "replacement quiescence not bound")
@@ -102,10 +112,22 @@ def evaluate(events, observer_log, *, pins, errno_explanation, source):
             "errno_explanation": errno_explanation[obs["errno"]], "observation": obs}
 
 
-def supervise(owner, *, pins, errno_explanation, clock, source):
+def supervise(owner, *, pins, errno_explanation, clock):
+    """Use only with an admitted QNX serial bridge; always require raw QNX rows."""
+    return _supervise(owner, pins=pins, errno_explanation=errno_explanation,
+                      clock=clock, source="QNX_SERIAL")
+
+
+def replay(events, observer_log, *, pins, errno_explanation):
+    """Offline, side-effect-free synthetic replay (no owner or handles)."""
+    return evaluate(events, observer_log, pins=pins, errno_explanation=errno_explanation,
+                    source="SYNTHETIC_HOST")
+
+
+def _supervise(owner, *, pins, errno_explanation, clock, source):
     """Run the fixed one-replacement policy against an already admitted owner.
 
-    No guest or serial adapter is supplied here. The owner must enforce every
+    The serial controller must enforce every
     absolute deadline (including cancellation), bind handles to the same boot,
     reap children and refuse to signal anything but its retained child handle.
     No generic shell transport, process-name signal, retry or admission here.
@@ -131,9 +153,13 @@ def supervise(owner, *, pins, errno_explanation, clock, source):
     try:
         validate_pins(pins)
         require(source in ("QNX_SERIAL", "SYNTHETIC_HOST"), "invalid observation source")
+        if source == "QNX_SERIAL":
+            require(type(pins.get("qnx_sigkill")) is int and pins["qnx_sigkill"] > 0,
+                    "missing numeric QNX SIGKILL pin")
         first = step("first_ready")
         require(type(first.get("pid")) is int and first["pid"] > 1 and
                 type(first.get("monotonic_ns")) is int and first["monotonic_ns"] > 0 and
+                type(first.get("procnto_pid")) is int and first["procnto_pid"] > 0 and
                 first.get("source_commit") == pins["source_commit"] and
                 first.get("stock_sha256") == pins["stock_sha256"] and
                 first.get("driver_readback_sha256") == pins["driver_sha256"],
@@ -147,6 +173,9 @@ def supervise(owner, *, pins, errno_explanation, clock, source):
                 type(held.get("qnx_eagain")) is int and held["qnx_eagain"] > 0 and
                 held.get("pre_result_errno") == held["qnx_eagain"],
                 "unsafe to request owned driver stop")
+        if source == "QNX_SERIAL":
+            held_write(held["driver_log"], held["waiting_log"], held["pidin_threads"],
+                       observer_pid=held["pid"])
         killed = step("kill_owned_driver", driver_pid=old)
         gone = step("old_driver_gone", driver_pid=old)
         require(killed.get("pid") == gone.get("pid") == old and
@@ -154,6 +183,9 @@ def supervise(owner, *, pins, errno_explanation, clock, source):
                 and gone.get("wait_signal") == "SIGKILL" and
                 gone.get("pid_absent") is True and gone.get("endpoint_absent") is True,
                 "old driver or endpoint not proven gone")
+        if source == "QNX_SERIAL":
+            owner_wait(gone["owner_row"], step="stop-trap", pid=old,
+                       kind="signal", code=pins["qnx_sigkill"])
         failed = step("observer_exit", observer_pid=held["pid"])
         raw = owner.observer_log()
         observation = write_observation(raw.decode(), observer_pid=held["pid"],
@@ -163,6 +195,9 @@ def supervise(owner, *, pins, errno_explanation, clock, source):
                 observation["outcome"] == "FAILED_WRITE" and
                 observation["errno"] in errno_explanation and
                 observation["errno"] != held["qnx_eagain"], "no qualifying failed write")
+        if source == "QNX_SERIAL":
+            owner_wait(failed["owner_row"], step="collect-observer", pid=held["pid"],
+                       kind="exit", code=3)
         quiet = step("replacement_quiescent")
         match = QUIET.fullmatch(quiet.get("raw_row", ""))
         require(match and int(match[1]) not in (1, old, held["pid"]) and

@@ -1,7 +1,7 @@
 import copy
 import unittest
 
-from tools.edu_f3_gate import ORDER, digest, supervise
+from tools.edu_f3_gate import ORDER, _supervise, digest, replay, supervise
 
 PINS = dict(source_commit="a"*40, stock_sha256="b"*64, driver_sha256="c"*64,
             observer_sha256="d"*64, owner_run="test", boot_id="test-boot")
@@ -49,7 +49,7 @@ class Owner:
 
 class EduF3Gate(unittest.TestCase):
     def run_policy(self, owner, clock=lambda: 100):
-        return supervise(owner, pins=PINS, errno_explanation={77: "synthetic only"}, clock=clock,
+        return _supervise(owner, pins=PINS, errno_explanation={77: "synthetic only"}, clock=clock,
                          source="SYNTHETIC_HOST")
 
     def test_complete_sequence_never_claims_native_acceptance(self):
@@ -90,3 +90,34 @@ class EduF3Gate(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.run_policy(owner, lambda: next(ticks))
         self.assertEqual(owner.calls, ["first_ready", "abort"])
+
+    def test_native_source_needs_independent_rows_before_stop(self):
+        owner = Owner()
+        pins = dict(PINS, qnx_sigkill=9)
+        owner.rows["observer_reply"].update(driver_log="", waiting_log="", pidin_threads="")
+        with self.assertRaises(ValueError):
+            supervise(owner, pins=pins, errno_explanation={77: "test only"},
+                      clock=lambda: 100)
+        self.assertEqual(owner.calls, ["first_ready", "observer_reply", "abort"])
+
+    def test_inconsistent_raw_wait_refuses_replacement(self):
+        owner = Owner()
+        pins = dict(PINS, qnx_sigkill=9)
+        owner.rows["observer_reply"].update(
+            driver_log="EDU ASYNC trap missing MsgReply seq=1 result=3628800 ack=00000000",
+            waiting_log="EDU CLIENT waiting pid=21 input=10",
+            pidin_threads="21 1 edu_async_client REPLY")
+        owner.rows["old_driver_gone"]["owner_row"] = (
+            "EDU F3 OWNER step=stop-trap pid=20 kind=exit code=9 errno=0")
+        with self.assertRaises(ValueError):
+            supervise(owner, pins=pins, errno_explanation={77: "test only"},
+                      clock=lambda: 100)
+        self.assertNotIn("replacement_quiescent", owner.calls)
+        self.assertEqual(owner.calls[-1], "abort")
+
+    def test_synthetic_replay_does_not_require_owner(self):
+        owner = Owner()
+        receipt = replay(list(owner.rows.values()), RAW, pins=PINS,
+                         errno_explanation={77: "test only"})
+        self.assertEqual(receipt["observation"]["source"], "SYNTHETIC_HOST")
+        self.assertEqual(owner.calls, [])

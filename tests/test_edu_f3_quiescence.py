@@ -7,8 +7,14 @@ import unittest
 
 
 class EduF3Quiescence(unittest.TestCase):
+    def test_owned_child(self):
+        self.build_and_run("edu_f3_owner_test.c")
+
     def test_order_and_fail_closed(self):
-        source = Path(__file__).with_name("edu_f3_quiescence_test.c")
+        self.build_and_run("edu_f3_quiescence_test.c")
+
+    def build_and_run(self, name):
+        source = Path(__file__).with_name(name)
         with tempfile.TemporaryDirectory() as directory:
             exe = Path(directory) / "f3-test"
             subprocess.run(

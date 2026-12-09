@@ -1,0 +1,92 @@
+{
+  "scope": "HOST_LINUX_AARCH64_PTY_ONLY",
+  "native_acceptance": "NOT_EVALUATED",
+  "base_commit": "3c957ab6ad26f8347779d55d27df0ef96365c87b",
+  "source_sha256": {
+    "native/edu_f3_owner.c": "feb31c3fc1ed591f4d76fed3aebef611b6bb9707bbcc27f1949c0f4e59a2e4fd",
+    "native/edu_f3_owner.h": "32c00de2e6703db818bdce1241937266bbd8687dd96b5f281965102edfa9b601",
+    "native/edu_async_client.c": "bce5f38dcb9cd66d0052eb62eabcdb248a2568e6856e533175d7f03d4e08a3d1",
+    "scripts/serial_readback.py": "c939a0ee2ba0a53b36a1edf7c6cf5180675070fbbc17fc2c3dcac17175ca6cb3",
+    "scripts/edu_fast_stage.py": "c8b74775cd39a1463148e1b152ac61471b23202a2d74724b146a92bfe50cf85a",
+    "tools/rehearse_f2_staging.py": "d6a32d343d5393300c5589a642c7967b9a77597db48c0d8b16ea4bbaa97a7342"
+  },
+  "attempts": [
+    {
+      "name": "max-r1",
+      "status": "TOOL_TIMEOUT_NO_TERMINAL_RECEIPT",
+      "events_sha256": "66497a80ab4929fed75a1c0a0d115d66d68be2d8b587ded6478f212c65acd1d2"
+    },
+    {
+      "name": "owner-r1",
+      "status": "TOOL_TIMEOUT_NO_TERMINAL_RECEIPT",
+      "events_sha256": {
+        "edu_async.events": "9fb4feffe69854f6ad634fc66e6d6edebf6a8b60cc65b4def34bb1ba192cd7be",
+        "edu_async_client.events": "d9f51945264e15bac937a355054962ccdad13b62ced1a7b5ab352d051c2117fe"
+      }
+    },
+    {
+      "name": "max-r2",
+      "status": "VERIFIED",
+      "echoed_commands": 1726,
+      "shell_reaped": true,
+      "destinations_absent": true,
+      "payloads": {
+        "padded_linux_test_elf": {
+          "bytes": 262144,
+          "sha256": "94d366257081b9ef591313b467e9412d6c199ef3701d5a81d3731e49356a4945",
+          "acks": 1368,
+          "max_command_bytes": 896,
+          "chunk_bytes": 192,
+          "integrity_method": "guest-od-exact-byte-compare-host-sha256",
+          "seconds": 174.27,
+          "max_data_wire_bytes": 883
+        },
+        "linux_observer": {
+          "bytes": 67496,
+          "sha256": "fd2a76b3075900f0f614ada3cb3bf252b4eb0e825fe862f2208f25f3c6a217a5",
+          "acks": 354,
+          "max_command_bytes": 896,
+          "chunk_bytes": 192,
+          "integrity_method": "guest-od-exact-byte-compare-host-sha256",
+          "seconds": 44.668,
+          "max_data_wire_bytes": 888
+        }
+      }
+    },
+    {
+      "name": "owner-r2",
+      "status": "VERIFIED",
+      "echoed_commands": 713,
+      "shell_reaped": true,
+      "destinations_absent": true,
+      "payloads": {
+        "linux_owner": {
+          "bytes": 67728,
+          "sha256": "803605264df4c19802b18d46d80e707611384fceb00e346b04cb0bd461735306",
+          "acks": 355,
+          "max_command_bytes": 896,
+          "chunk_bytes": 192,
+          "integrity_method": "guest-od-exact-byte-compare-host-sha256",
+          "seconds": 45.088,
+          "max_data_wire_bytes": 881
+        },
+        "linux_observer": {
+          "bytes": 67496,
+          "sha256": "fd2a76b3075900f0f614ada3cb3bf252b4eb0e825fe862f2208f25f3c6a217a5",
+          "acks": 354,
+          "max_command_bytes": 896,
+          "chunk_bytes": 192,
+          "integrity_method": "guest-od-exact-byte-compare-host-sha256",
+          "seconds": 44.663,
+          "max_data_wire_bytes": 888
+        }
+      }
+    }
+  ],
+  "notes": [
+    "Linux host ELFs only; the production F2 destination envelope used test aliases and targets were never executed in staging.",
+    "The two earlier foreground tool calls timed out at 90 s. Their partial logs remain private and no corresponding teardown or complete staging is inferred.",
+    "An initial standalone link of the synthetic host fixture had no main; building it as an object succeeded.",
+    "No QEMU or SDK guest, license or installation activity, or C6 changes."
+  ]
+}

@@ -99,3 +99,11 @@ target account databases and active process table; compare independent
 numeric process credentials with the probe's UID/EUID/GID/EGID, not its
 self-report alone. If clearing supplementary groups or any other contact
 with the QNX API fails, preserve the exact failure; do not expand grants.
+
+The offline `tools/edu_f4_gate.py` review checks fixture and ELF pins,
+non-overlap, ordered application rows, watchdog window, wait status and
+path/PID custody evidence. It also requires a successful PID-scoped
+command entirely between the observed OBSERVE and END markers, with
+exactly one matching credential row in the full independently collected
+pidin output (and an optionally pinned exact stock header). It does not
+collect or authenticate those facts and never grants native acceptance.

@@ -7,8 +7,8 @@ F1 and all three F2 target receipts and keep later attempts separately numbered.
 | Gate | Required before reporting success |
 | --- | --- |
 | F1 | Preserve accepted offline/shared receipt; no replay needed. |
-| F2 | Three target attempts consumed. R2 timed out after one readback, before execution; no owner final receipt or guest shutdown. [R3](acceptance/edu-f2-20261208/target-r3.json) stopped at the first 896-byte probe, before any readback; the host reaped the owner/emulator, but there was no guest-initiated shutdown. Any new attempt requires separate authorization and a supervised-window rehearsal; retained R2 ELFs may be reused only if exact build/source/stock pins and file hashes still match. Require both target readbacks, complete same-boot native oracle, clean shutdown and matching owner teardown/final evidence. |
-| F3 | Only after accepted F2. Review and bind the QNX owner adapter and actual errno interpretation. Offline build the opt-in F3 driver, pin ELF/serial readbacks, one approved boot and one replacement; capture ordered owned PID and boot evidence, failed unsignalled write, guarded reprobe before readiness, fresh IRQ/response and cleanup. No retry on uncertain ownership or failed quiescence. |
+| F2 | [R4](acceptance/edu-f2-20261208/target-r4.json) accepted the guarded stock F2 run; do not replay it for F3. Earlier blocked attempts remain historical. R2 timed out after one readback, before execution; no owner final receipt or guest shutdown. [R3](acceptance/edu-f2-20261208/target-r3.json) stopped at the first 896-byte probe, before any readback; the host reaped the owner/emulator, but there was no guest-initiated shutdown. Any new attempt requires separate authorization and a supervised-window rehearsal; retained R2 ELFs may be reused only if exact build/source/stock pins and file hashes still match. Require both target readbacks, complete same-boot native oracle, clean shutdown and matching owner teardown/final evidence. |
+| F3 | [Owned-child plan](edu-f3-native-plan.md). F2 prerequisite satisfied; native F3 remains blocked. Review and bind the QNX owner adapter and actual errno interpretation. Offline build the opt-in F3 driver, pin ELF/serial readbacks, one approved boot and one replacement; capture ordered owned PID and boot evidence, failed unsignalled write, guarded reprobe before readiness, fresh IRQ/response and cleanup. No retry on uncertain ownership or failed quiescence. |
 | F4 | Independent lesson, not a follow-up inside an F2/F3 slot. Resolve same-stock BAR0/IRQ and an unused numeric UID/GID with independently reviewed stock evidence before build; recheck against a read-only live inventory before exec. Run two 15 s invocations of the same checked ELF; require wrong-order registration EPERM, correct registration and identity drop, allowed BAR read and adjacent mmap EPERM, independent numeric credentials and cleanup. No IRQ exercise. |
 
 ## Window and ownership
@@ -60,10 +60,9 @@ is published. Linux TTY/host replay results are not QNX readbacks.
 
 - **F3:** The host policy rejects an invalid replacement IRQ before
   requesting its result and rejects an unbound result before normal
-  cleanup (the failure path calls bounded abort). The test adapter is
-  synthetic. A native adapter must bind exact owned child handles and
-  wait status, keep the observer unsignalled, and obtain reviewed actual
-  QNX errno semantics; accepted F2 remains a prerequisite.
+  cleanup (the failure path calls bounded abort). The test test uses Linux fixtures. The guest custody helper owns child handles and
+  wait status and does not signal the observer; the guarded native serial
+  bridge and reviewed QNX errno evidence remain outstanding.
 - **F4:** The retained F1 IRQ rows corroborate IRQ source only. For fixture
   review, pair stock hashes and machine identity with the matching PCI
   inventory row (BDF, vendor/device, physical memory BAR base and extent,

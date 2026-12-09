@@ -53,6 +53,20 @@ def write_observation(transcript, *, observer_pid, exit_status, source):
     }
 
 
+OWNER = re.compile(
+    r"EDU F3 OWNER step=([a-z-]+) pid=([1-9][0-9]{0,9}) "
+    r"kind=(spawn|signal|exit) code=(0|[1-9][0-9]{0,9}) errno=0"
+)
+
+
+def owner_wait(row, *, step, pid, kind, code):
+    """Match a single custody row against the known child and expected wait."""
+    match = OWNER.fullmatch(row)
+    if not match or (match[1], int(match[2]), match[3], int(match[4])) != (step, pid, kind, code):
+        raise ValueError("owner child status disagrees")
+    return match[0]
+
+
 def main():
     import argparse
     import json
@@ -71,6 +85,29 @@ def main():
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
     print(json.dumps(observation, indent=2))
+
+
+def held_write(driver_log, observer_log, pidin_threads, *, observer_pid):
+    """Bind a dedicated pidin thread sample to the trap ACK and waiting observer.
+
+    Caller captures pidin after those rows appear, before authorizing stop.
+    The independent result EAGAIN check belongs to the surrounding gate.
+    """
+    if type(observer_pid) is not int or observer_pid <= 1:
+        raise ValueError("invalid owned observer PID")
+    trap = "EDU ASYNC trap missing MsgReply seq=1 result=3628800 ack=00000000"
+    if driver_log.splitlines().count(trap) != 1:
+        raise ValueError("expected exactly one trap after factorial IRQ ACK")
+    if observer_log.splitlines() != [f"EDU CLIENT waiting pid={observer_pid} input=10"]:
+        raise ValueError("observer did not remain at its write")
+    # Same stock 'pidin -p PID threads' column pattern used by F2.
+    matching = [line for line in pidin_threads.splitlines()
+                if re.match(rf"\s*{observer_pid}\s+[0-9]+\s+", line)]
+    if len(matching) != 1 or not re.fullmatch(
+        rf"\s*{observer_pid}\s+1\s+.*\bedu_async_client\b.*\bREPLY\b.*", matching[0]
+    ):
+        raise ValueError("owned observer not independently observed in REPLY")
+    return matching[0]
 
 
 if __name__ == "__main__":
