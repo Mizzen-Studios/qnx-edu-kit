@@ -1,0 +1,56 @@
+{
+  "kind": "edu-f2-stock-target-r4",
+  "status": "PASS",
+  "native_f2_accepted": true,
+  "target_harness_commit": "ef034189",
+  "target_boots": 1,
+  "sdk_launch_attempts_this_retry": 0,
+  "host_payload_ready": {
+    "echo_enabled": true,
+    "echoed_commands": 1265,
+    "shell_reaped": true,
+    "destinations_absent": true,
+    "receipt_sha256": "5019cdacf0b98cbc275ef5cf3cdc471790ce71af92af4b55e6b75bcac8799ce1"
+  },
+  "elf_guest_readbacks": {
+    "edu_async": {
+      "bytes": 174664,
+      "sha256": "8db0e84b1d833af453aac6321efb941180e48992a97cc81ce77b74f78e684e01",
+      "acks": 912,
+      "max_command_bytes": 896,
+      "verified_before_execution": true
+    },
+    "edu_async_client": {
+      "bytes": 66464,
+      "sha256": "54a0fad3b6e8642bb5abaeb3c20fa4e79f40d71574186330f991f509caf95f2f",
+      "acks": 349,
+      "max_command_bytes": 896,
+      "verified_before_execution": true
+    }
+  },
+  "stock_unchanged": true,
+  "guest_initiated_shutdown": true,
+  "qemu_reaped_by_owner": true,
+  "qemu_rc": 0,
+  "service_subtree_empty": true,
+  "guard_verdict": "reaped",
+  "native_observations": [
+    "Two normal factorial requests completed with PCI-line IRQ pulses.",
+    "The deliberate missing-reply example left the client in REPLY and the device read temporarily unavailable.",
+    "After interrupt/unblock, a same-boot factorial request completed and the driver detached."
+  ],
+  "exclusions": [
+    "Full saturation, cancellation and disconnect matrix",
+    "DMA",
+    "F3 and F4"
+  ],
+  "private_evidence_sha256": {
+    "owner-final.json": "572d408f1d19b0d435925d12cf86047f34b106cefde2c2a3ebedc28ef84fe2c0",
+    "owner-teardown.json": "b20bc2d2ddc48555e0da4f1df6ab997ece977ba69f920ea6eaca3d89a1971eec",
+    "normal.result.json": "3faf21d1caa8bed58a96d647098e8dd5c1a057a0205703fda67f56cb3c93b3a9",
+    "trap-observe.result.json": "6d9445baf1f398fcda41a403baa5912ad6c0187e2836b507dccfa20cd77c925e",
+    "trap-interrupt.result.json": "d2c18ac697abb35f9a56a87d7d831097cb7a692325da1d7c545da89bfbef2c98",
+    "recover.result.json": "97dff749e97cd94c8476221e07725ccc3043f0fa905336d6bbf93d12b0187716",
+    "serial.private": "b4e4781350b70700e06ef581d7f74b528fba26a313fb1073935f2fd17f9e7f7f"
+  }
+}
