@@ -69,6 +69,8 @@ class EduF3Gate(unittest.TestCase):
             ("observer_reply", "waiting_log", "EDU CLIENT waiting pid=20 input=10", "replay_driver_stop"),
             ("observer_reply", "pidin_threads", "21 1 edu_async_client RUNNING", "replay_driver_stop"),
             ("observer_reply", "pre_result_errno", 0, "replay_driver_stop"),
+            ("kill_owned_driver", "exact_owned_child", False, "observer_exit"),
+            ("old_driver_gone", "wait_signal", None, "observer_exit"),
             ("old_driver_gone", "endpoint_absent", False, "observer_exit"),
             ("observer_exit", "raw_sha256", "bad", "replacement_quiescent"),
             ("replacement_quiescent", "owned_exclusive_pci", False, "replacement_ready"),

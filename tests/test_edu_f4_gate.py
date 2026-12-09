@@ -68,3 +68,13 @@ EDU F4 END result=0
         correct["credential_sample"]["finished_ns"] = correct["observe_row_ns"] + 5_000_000_000
         with self.assertRaisesRegex(ValueError, "five-second"):
             evaluate(pins, wrong, correct)
+
+    def test_credential_header_must_match_independent_pin(self):
+        pins, wrong, correct = self.rows()
+        pins["pidin_header"] = b"PID UID EUID GID EGID"
+        fields = correct["credential_sample"]
+        fields["output"] = pins["pidin_header"] + b"\n" + fields["output"]
+        self.assertEqual(evaluate(pins, wrong, correct)["native_acceptance"], "NOT_EVALUATED")
+        fields["output"] = fields["output"].replace(b"UID EUID", b"EUID UID")
+        with self.assertRaisesRegex(ValueError, "pidin header mismatch"):
+            evaluate(pins, wrong, correct)
