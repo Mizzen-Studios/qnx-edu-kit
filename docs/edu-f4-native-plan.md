@@ -56,9 +56,13 @@ retry or wider ability grant.
    that matches the EDU ID. The same mapping request for the next page of
    the **same BAR** must fail with observed numeric `EPERM`; no read is
    performed on the denied page. An unexpectedly successful mapping is
-   unmapped and fails the run. At `EDU F4 OBSERVE`, capture `pidin -p PID -f '%I %W %X'`
-   for the owned PID during the five-second observation window and require
-   the intended non-root identity. Require exit 0, node gone, and process
+   unmapped and fails the run. At `EDU F4 OBSERVE`, capture
+   `pidin -p PID -f '%a %U %W %V %X'` for the owned PID during the
+   five-second observation window. The [pidin format reference](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.utilities/topic/p/pidin.html)
+   specifies PID, real UID, effective UID, real GID, and effective GID in
+   that order. Require an unambiguous numeric tuple: the same owned PID
+   and four copies of the intended non-root identity, matching the probe.
+   Preserve the raw observation; do not infer missing fields. Require exit 0, node gone, and process
    reaped. Missing pidin evidence or forced termination is not a pass.
 3. On watchdog expiry terminate only the owned process, capture the stop
    reason, stop/reap the guest and release the lease. On normal exit
