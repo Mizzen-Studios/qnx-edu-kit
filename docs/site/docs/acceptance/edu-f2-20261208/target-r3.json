@@ -1,0 +1,181 @@
+{
+  "build_receipt_sha256": "99b13d71a7cb2751ec729c0ffba1833e7bb59abc8960c5c956be221142c46371",
+  "caps": {
+    "cpu.max": "100000 100000",
+    "memory.max": "2147483648",
+    "memory.swap.max": "0"
+  },
+  "controller_terminal_error": "ValueError: native owner command failed: edu_async-transfer",
+  "detached_service": {
+    "basis": "captured-cgroup-removed",
+    "subtree_empty": true,
+    "terminal": {
+      "EXIT_CODE": "exited",
+      "EXIT_STATUS": "1",
+      "SERVICE_RESULT": "exit-code"
+    }
+  },
+  "dma_irq_demonstrated": false,
+  "elf_guest_readbacks": {},
+  "elf_sha256": {
+    "edu_async": "8db0e84b1d833af453aac6321efb941180e48992a97cc81ce77b74f78e684e01",
+    "edu_async_client": "54a0fad3b6e8642bb5abaeb3c20fa4e79f40d71574186330f991f509caf95f2f"
+  },
+  "failed_target_commands": [
+    "edu_async-transfer"
+  ],
+  "full_saturation_cancel_disconnect_matrix_run": false,
+  "further_target_retries": 0,
+  "guest_initiated_shutdown": false,
+  "guest_nic": "none",
+  "guest_ram_mib": 512,
+  "guest_vcpus": 1,
+  "host_linux_tty": {
+    "destinations_absent": true,
+    "files": {
+      "edu_async": {
+        "acks": 912,
+        "budget_seconds": 899.9388963091187,
+        "bytes": 174664,
+        "chunk_bytes": 192,
+        "guest_hash_applet_used": false,
+        "integrity_method": "guest-od-exact-byte-compare-host-sha256",
+        "max_command_bytes": 896,
+        "seconds": 115.212,
+        "sha256": "8db0e84b1d833af453aac6321efb941180e48992a97cc81ce77b74f78e684e01",
+        "target": "/data/edu-f2/edu_async",
+        "verified_before_execution": true
+      },
+      "edu_async_client": {
+        "acks": 349,
+        "budget_seconds": 784.7338020019233,
+        "bytes": 66464,
+        "chunk_bytes": 192,
+        "guest_hash_applet_used": false,
+        "integrity_method": "guest-od-exact-byte-compare-host-sha256",
+        "max_command_bytes": 896,
+        "seconds": 43.981,
+        "sha256": "54a0fad3b6e8642bb5abaeb3c20fa4e79f40d71574186330f991f509caf95f2f",
+        "target": "/data/edu-f2/edu_async_client",
+        "verified_before_execution": true
+      }
+    },
+    "scope": "HOST_LINUX_TTY_NOT_QNX",
+    "shell_reaped": true,
+    "status": "VERIFIED"
+  },
+  "host_preflight": {
+    "detached_lease_and_teardown_rehearsed": true,
+    "full_exact_elf_staging_verified": true,
+    "independent_lease_probe_free": true,
+    "qemu_processes_before": 0,
+    "sdk_queue_clear": true
+  },
+  "host_tests": {
+    "ran": 222,
+    "result": "PASS",
+    "skipped": 4
+  },
+  "host_wire_measurements": {
+    "edu_async": {
+      "acks": 912,
+      "bytes": 174664,
+      "chunk_bytes": 192,
+      "sha256": "8db0e84b1d833af453aac6321efb941180e48992a97cc81ce77b74f78e684e01",
+      "wire_lengths": {
+        "data": 882,
+        "echo_disable": 88,
+        "init": 98,
+        "line-probe": 896,
+        "od": 248
+      }
+    },
+    "edu_async_client": {
+      "acks": 349,
+      "bytes": 66464,
+      "chunk_bytes": 192,
+      "sha256": "54a0fad3b6e8642bb5abaeb3c20fa4e79f40d71574186330f991f509caf95f2f",
+      "wire_lengths": {
+        "data": 888,
+        "echo_disable": 88,
+        "init": 105,
+        "line-probe": 896,
+        "od": 255
+      }
+    }
+  },
+  "kind": "edu-f2-stock-target-attempt-v1",
+  "lease_reacquired_after": true,
+  "lease_stand_in": {
+    "caps": {
+      "cpu.max": "100000 100000",
+      "memory.max": "2147483648",
+      "memory.swap.max": "0"
+    },
+    "child_rc": 42,
+    "lease_conflict_samples_through_reap": 255,
+    "lease_free_before_and_after": true,
+    "nice": 15,
+    "no_real_qemu_before_and_after": true,
+    "owner_reaped": true,
+    "scope": "HOST_STAND_IN_NO_QEMU",
+    "subtree_empty": true,
+    "teardown_and_terminal_durable": true,
+    "worker_exit": 1
+  },
+  "native_f2_accepted": false,
+  "native_observations": {
+    "driver_ready_marker": false,
+    "foreground_eintr_observed": false,
+    "normal_irq_and_ack_observed": false,
+    "recovery_irq_and_ack_observed": false
+  },
+  "nice": 15,
+  "owner_error": "ValueError('serial command echoed')",
+  "owner_final_present": true,
+  "owner_status": "COMMAND_FAILURE",
+  "owner_teardown_present": true,
+  "peak_sampled_cgroup_bytes": 342626304,
+  "private_evidence_sha256": {
+    "controller.private.log": "851334a57d144c19dbd85262c3f94e567067ffa0c778ce4f963a73145264fd73",
+    "edu_async-transfer.result.json": "0f5770b567aa17c9c14bc153d424735afb4742920c57a0c728c7c87a8770e339",
+    "edu_async-transfer.staging.jsonl": "54da7f27e32d69518136b400399f4a178751237374b19f56f2477c03b63d4531",
+    "memory.jsonl": "00d479dcfe76c8adcb20d61e6d13b8f7b4881bd9acd17eb0dff92ab42775559f",
+    "mkdir.result.json": "1360ea94914282a739a7ea6717dc5b91e27b241db594847390f19ee470eaf538",
+    "owner-final.json": "eaee529430bfb89a53327f9ac9cdb4e310c96234d17e0aa02e43e539f0b0f000",
+    "owner-start.json": "d76f76467070f20c0dbdb421b9da6f80d9dde6f5fc527f5daeaffc14359e1ceb",
+    "owner-teardown.json": "d99431abf809bb53d42986382c420b1c2693acc4e51bb88fb94dfae776a2d83a",
+    "serial.private": "4ed62ef9c0587a39351f817689f56b2f3c185e98ac172775c80ea6c513f3494f",
+    "service/command-private.json": "d3104a154c1bda7e00b52461541e5580f1bbc57b8e327400c3a9db6583f8c62f",
+    "service/launch.json": "9c7647d776cf672ae0ef5d4db68f9d629df6bf5bf488b5d6813dbebb87be931d",
+    "service/reaped.json": "c613b794fa4c91fac217d3aca430c051b6dd25567eee1f62f4459174e3393f70",
+    "service/request.json": "5cf34490e67229daf42c314a30daa63beab7ce7fc18b8045999b538611730e40",
+    "service/started.json": "f01616435905851cd24c620a7a5b5006513db2fc7bdc178595bf46c3e4984660",
+    "service/terminal.json": "1397ba4d54c1b47ac4612cba0a207c23e9fd46e8b5c4fd04b02daef7cd868a9b"
+  },
+  "qemu_processes_after": 0,
+  "qemu_rc": 0,
+  "qemu_reaped_by_owner": true,
+  "qemu_stop_signal_sent": "TERM",
+  "retained_build_source_commit": "a36046e5cc17e13f44996a9a63485837d0649078",
+  "run_date_utc": "2026-12-09",
+  "sdk_launch_attempts_this_retry": 0,
+  "sdk_queue_clear": true,
+  "status": "BLOCKED_NATIVE_ORACLE_OR_TRANSPORT",
+  "stock_sha256": {
+    "disk-qemu": "0aee00c281f8eeb5b02c66555ed9517e317bb1503002a19dbf2b0155de336532",
+    "disk-qemu.vmdk": "1d01efe9cc8d4a418416d50fac0b2dc8f12100ac2912a1418286e1169528576e",
+    "ifs.bin": "68bbe1b49a9b723c09d152773ee323ec6ab576eb29de933bfe3f08fdae21c753",
+    "options": "340ec003fd11044e6eea2d2e39eae00f024bfc483b70dc05cb1cc239a06665f5",
+    "qemu_options": "f72b3d8f85b7f82f03c8572d10369a212ef87dfd322c0cc882ed441261d770df"
+  },
+  "stock_unchanged": true,
+  "target_boots": 1,
+  "target_command_status": {
+    "edu_async-transfer": "FAIL",
+    "mkdir": "DONE"
+  },
+  "target_harness_commit": "c02a4f0471df8436b69e89cdff49f6449e38b4e0",
+  "target_identity_observed": "F2_TARGET QNX 8.0.0 x86pc",
+  "tcg_cache_mib": 256
+}
