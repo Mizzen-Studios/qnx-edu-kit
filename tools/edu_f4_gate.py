@@ -56,15 +56,23 @@ def evaluate(pins, wrong, correct):
                        f"gid={identity} egid={identity}"]
         require(row["log"].decode("ascii").splitlines() == [*expect, "EDU F4 END result=0"],
                 "unexpected probe rows")
-    timeline = [correct[k] for k in ("started_ns", "observe_row_ns", "pidin_start_ns",
-                                      "pidin_end_ns", "end_row_ns", "reaped_ns")]
+    sample = correct.get("credential_sample")
+    require(isinstance(sample, dict), "missing independently collected credential sample")
+    require(type(sample.get("pid")) is int and type(sample.get("observe_row_ns")) is int and
+            all(sample.get(k) == correct[k] for k in ("pid", "observe_row_ns", "boot_id", "owner_run")),
+            "credential sample belongs to another observation")
+    observe = correct["observe_row_ns"]
+    timeline = [correct["started_ns"], observe, sample.get("started_ns"),
+                sample.get("finished_ns"), correct["end_row_ns"], correct["reaped_ns"]]
     require(all(type(t) is int for t in timeline) and
             all(a < b for a, b in zip(timeline, timeline[1:])) and
-            type(correct["pidin_exit_status"]) is int and correct["pidin_exit_status"] == 0,
-            "pidin did not complete inside the observation window")
+            sample["finished_ns"] < observe + 5_000_000_000 and
+            type(sample.get("exit_status")) is int and sample["exit_status"] == 0,
+            "pidin did not complete inside the five-second observation window")
+    require(isinstance(sample.get("output"), bytes), "missing raw pidin capture")
     # Retain the full command capture. A header is optional; the exact
     # stock header is separately pinned rather than guessed on the host.
-    output = [line.split() for line in correct["pidin"].splitlines() if line.strip()]
+    output = [line.split() for line in sample["output"].splitlines() if line.strip()]
     if pins.get("pidin_header") is not None:
         require(output and output[0] == pins["pidin_header"].split(), "pidin header mismatch")
         output = output[1:]
@@ -73,4 +81,4 @@ def evaluate(pins, wrong, correct):
     return {"schema": "edu-f4-gate-review-v1", "native_acceptance": "NOT_EVALUATED",
             "wrong_log_sha256": sha256(wrong["log"]).hexdigest(),
             "correct_log_sha256": sha256(correct["log"]).hexdigest(),
-            "pidin_capture_sha256": sha256(correct["pidin"]).hexdigest()}
+            "pidin_capture_sha256": sha256(sample["output"]).hexdigest()}

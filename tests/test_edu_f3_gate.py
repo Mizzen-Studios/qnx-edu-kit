@@ -19,7 +19,10 @@ class Owner:
                  stock_sha256=PINS["stock_sha256"], driver_readback_sha256=PINS["driver_sha256"]),
             dict(pid=21, state="REPLY", driver_pid=20, pre_result_errno=11,
                  qnx_eagain=11, trap_held_after_ack=True,
-                 observer_readback_sha256=PINS["observer_sha256"]),
+                 observer_readback_sha256=PINS["observer_sha256"],
+                 driver_log="EDU ASYNC trap missing MsgReply seq=1 result=3628800 ack=00000000",
+                 waiting_log="EDU CLIENT waiting pid=21 input=10",
+                 pidin_threads="21 1 edu_async_client REPLY"),
             dict(pid=20, signal="SIGKILL", exact_owned_child=True),
             dict(pid=20, wait_signal="SIGKILL", endpoint_absent=True, pid_absent=True),
             dict(pid=21, exit_status=3, signalled_by_owner=False, raw_sha256=digest(RAW)),
@@ -38,7 +41,7 @@ class Owner:
 
     def observe(self, name, *, deadline, **kwargs):
         self.calls.append(name)
-        return copy.deepcopy(self.rows[name])
+        return copy.deepcopy(self.rows["kill_owned_driver" if name == "replay_driver_stop" else name])
 
     def observer_log(self):
         return self.raw
@@ -55,12 +58,17 @@ class EduF3Gate(unittest.TestCase):
     def test_complete_sequence_never_claims_native_acceptance(self):
         owner = Owner()
         self.assertEqual(self.run_policy(owner)["native_acceptance"], "NOT_EVALUATED")
-        self.assertEqual(tuple(owner.calls), ORDER)
+        self.assertEqual(tuple(owner.calls), (*ORDER[:2], "replay_driver_stop", *ORDER[3:]))
+        self.assertNotIn("kill_owned_driver", owner.calls)
 
     def test_gates_stop_before_next_action(self):
         for event, field, bad, next_event in (
             ("first_ready", "boot_id", "other", "observer_reply"),
-            ("observer_reply", "state", "RUNNING", "kill_owned_driver"),
+            ("observer_reply", "state", "RUNNING", "replay_driver_stop"),
+            ("observer_reply", "driver_log", "missing ACK", "replay_driver_stop"),
+            ("observer_reply", "waiting_log", "EDU CLIENT waiting pid=20 input=10", "replay_driver_stop"),
+            ("observer_reply", "pidin_threads", "21 1 edu_async_client RUNNING", "replay_driver_stop"),
+            ("observer_reply", "pre_result_errno", 0, "replay_driver_stop"),
             ("old_driver_gone", "endpoint_absent", False, "observer_exit"),
             ("observer_exit", "raw_sha256", "bad", "replacement_quiescent"),
             ("replacement_quiescent", "owned_exclusive_pci", False, "replacement_ready"),
@@ -74,6 +82,7 @@ class EduF3Gate(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     self.run_policy(owner)
                 self.assertNotIn(next_event, owner.calls)
+                self.assertNotIn("kill_owned_driver", owner.calls)
                 self.assertEqual(owner.calls[-1], "abort")
 
     def test_interrupted_write_never_restarts(self):
@@ -103,15 +112,12 @@ class EduF3Gate(unittest.TestCase):
     def test_inconsistent_raw_wait_refuses_replacement(self):
         owner = Owner()
         pins = dict(PINS, qnx_sigkill=9)
-        owner.rows["observer_reply"].update(
-            driver_log="EDU ASYNC trap missing MsgReply seq=1 result=3628800 ack=00000000",
-            waiting_log="EDU CLIENT waiting pid=21 input=10",
-            pidin_threads="21 1 edu_async_client REPLY")
         owner.rows["old_driver_gone"]["owner_row"] = (
             "EDU F3 OWNER step=stop-trap pid=20 kind=exit code=9 errno=0")
         with self.assertRaises(ValueError):
             supervise(owner, pins=pins, errno_explanation={77: "test only"},
                       clock=lambda: 100)
+        self.assertIn("kill_owned_driver", owner.calls)
         self.assertNotIn("replacement_quiescent", owner.calls)
         self.assertEqual(owner.calls[-1], "abort")
 

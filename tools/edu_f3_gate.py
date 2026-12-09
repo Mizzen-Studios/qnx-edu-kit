@@ -71,9 +71,7 @@ def evaluate(events, observer_log, *, pins, errno_explanation, source):
             and held.get("pre_result_errno") == held.get("qnx_eagain")
             and type(held.get("qnx_eagain")) is int and held["qnx_eagain"] > 0
             and held.get("trap_held_after_ack") is True, "observer not proven held")
-    if source == "QNX_SERIAL":
-        held_write(held["driver_log"], held["waiting_log"], held["pidin_threads"],
-                   observer_pid=writer)
+    check_held_write(held)
     require(kill["pid"] == gone["pid"] == old and kill.get("signal") == "SIGKILL"
             and kill.get("exact_owned_child") is True and gone.get("wait_signal") == "SIGKILL"
             and gone.get("endpoint_absent") is True
@@ -112,6 +110,13 @@ def evaluate(events, observer_log, *, pins, errno_explanation, source):
             "errno_explanation": errno_explanation[obs["errno"]], "observation": obs}
 
 
+def check_held_write(held):
+    keys = ("driver_log", "waiting_log", "pidin_threads")
+    require(all(isinstance(held.get(key), str) for key in keys),
+            "missing independent held-write evidence")
+    held_write(*(held[key] for key in keys), observer_pid=held["pid"])
+
+
 def supervise(owner, *, pins, errno_explanation, clock):
     """Use only with an admitted QNX serial bridge; always require raw QNX rows."""
     return _supervise(owner, pins=pins, errno_explanation=errno_explanation,
@@ -135,10 +140,10 @@ def _supervise(owner, *, pins, errno_explanation, clock, source):
     overall = clock() + 120
     events = []
 
-    def step(name, limit=15, **args):
+    def step(name, limit=15, *, action=None, **args):
         deadline = min(overall, clock() + limit)
         require(clock() < deadline, "F3 deadline expired")
-        row = owner.observe(name, deadline=deadline, **args)
+        row = owner.observe(action or name, deadline=deadline, **args)
         require(clock() < deadline and row.get("event") == name and
                 row.get("boot_id") == pins["boot_id"] and
                 row.get("owner_run") == pins["owner_run"], "bad or late owner response")
@@ -173,10 +178,12 @@ def _supervise(owner, *, pins, errno_explanation, clock, source):
                 type(held.get("qnx_eagain")) is int and held["qnx_eagain"] > 0 and
                 held.get("pre_result_errno") == held["qnx_eagain"],
                 "unsafe to request owned driver stop")
+        check_held_write(held)
         if source == "QNX_SERIAL":
-            held_write(held["driver_log"], held["waiting_log"], held["pidin_threads"],
-                       observer_pid=held["pid"])
-        killed = step("kill_owned_driver", driver_pid=old)
+            killed = step("kill_owned_driver", driver_pid=old)
+        else:
+            # The host adapter only supplies a prerecorded row, never a stop command.
+            killed = step("kill_owned_driver", action="replay_driver_stop", driver_pid=old)
         gone = step("old_driver_gone", driver_pid=old)
         require(killed.get("pid") == gone.get("pid") == old and
                 killed.get("exact_owned_child") is True and killed.get("signal") == "SIGKILL"

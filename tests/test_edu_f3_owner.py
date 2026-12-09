@@ -27,6 +27,7 @@ class GuestOwnerOnHost(unittest.TestCase):
             self.assertEqual(refused.returncode, 2)
             self.assertEqual(refused.stderr.strip(), "EDU F3 OWNER abort")
             self.assertFalse((root / "new.log").exists())
+            (root / "owner.log").rename(root / "refused.log")
             good = run("start-trap\nstart-observer\nstop-trap\ncollect-observer\n"
                        "start-replacement\nstart-reader\ncollect-reader\nstop-replacement\n")
             self.assertEqual(good.returncode, 0, (good.stdout, good.stderr))
@@ -40,20 +41,36 @@ class GuestOwnerOnHost(unittest.TestCase):
             root = Path(path)
             subprocess.run([os.environ.get("CC", "cc"), "-std=c11", str(source),
                             "-o", str(root / "owner")], check=True, timeout=30)
-            driver = root / "edu_async"
-            driver.write_text("#!/bin/sh\nexec sleep 30\n")
-            driver.chmod(0o700)
-            read_end, write_end = os.pipe()
-            os.close(read_end)
-            try:
-                broken = subprocess.run(["./owner", "--owned-f3"], cwd=root,
-                                        input="start-trap\n", stdout=write_end,
-                                        stderr=subprocess.PIPE, text=True, timeout=8)
-            finally:
-                os.close(write_end)
-            self.assertEqual(broken.returncode, 2)
-            self.assertEqual(broken.stderr.strip(), "EDU F3 OWNER abort")
+            for name, contents in (("edu_async", "exec sleep 30"), ("edu_async_client", "exit 3")):
+                child = root / name
+                child.write_text("#!/bin/sh\n" + contents + "\n")
+                child.chmod(0o700)
+            with subprocess.Popen(["./owner", "--owned-f3"], cwd=root, stdin=subprocess.PIPE,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as proc:
+                try:
+                    def start(command):
+                        proc.stdin.write(command + "\n")
+                        proc.stdin.flush()
+                        return int(proc.stdout.readline().split()[4].split("=")[1])
 
+                    driver = start("start-trap")
+                    writer = start("start-observer")
+                    proc.stdout.close()
+                    proc.stderr.close()
+                    proc.stdin.write("stop-trap\n")
+                    proc.stdin.close()
+                    self.assertEqual(proc.wait(timeout=8), 2)
+                finally:
+                    if proc.poll() is None:
+                        proc.kill()
+                        proc.wait()
+            receipt = (root / "owner.log").read_text()
+            self.assertIn(f"step=stop-trap pid={driver} kind=signal code=9 errno=0 send_errno=0", receipt)
+            self.assertIn("EDU F3 OWNER abort", receipt)
+            self.assertIn(f"step=abort-observer pid={writer} kind=exit code=3 errno=0", receipt)
+            self.assertNotIn("unconfirmed", receipt)
+            for pid in (driver, writer):
+                self.assertFalse(Path(f"/proc/{pid}").exists(), f"child {pid} was not reaped")
 
     def test_held_evidence(self):
         trap = "EDU ASYNC trap missing MsgReply seq=1 result=3628800 ack=00000000"

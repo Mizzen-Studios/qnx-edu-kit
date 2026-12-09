@@ -15,9 +15,10 @@ EDU F4 ability_seal errno=0
 EDU F4 resmgr_attach errno=1
 EDU F4 END result=0
 """)
-        correct = dict(common, pid=101, started_ns=3, reaped_ns=9, observe_row_ns=4, pidin_start_ns=5,
-                       pidin_end_ns=6, end_row_ns=7, pidin_exit_status=0,
-                       pidin=b"101 800 800 800 800", log=b"""EDU F4 BEGIN mode=--correct-order bar=0x10000 irq=11 run_id=800
+        sample = dict(pid=101, observe_row_ns=4, boot_id=pins["boot_id"], owner_run=pins["owner_run"],
+                      started_ns=5, finished_ns=6, exit_status=0, output=b"101 800 800 800 800")
+        correct = dict(common, pid=101, started_ns=3, reaped_ns=9, observe_row_ns=4,
+                       end_row_ns=7, credential_sample=sample, log=b"""EDU F4 BEGIN mode=--correct-order bar=0x10000 irq=11 run_id=800
 EDU F4 ability_seal errno=0
 EDU F4 resmgr_attach errno=0
 EDU F4 credential_drop errno=0
@@ -36,7 +37,7 @@ EDU F4 END result=0
         for target, key, value in (
             (1, "forced_stop", True), (1, "log", b"EDU F4 END result=0\n"),
             (2, "log", b""), (2, "elf_sha256", "d"*64), (2, "pid", 100),
-            (2, "pidin", b"101 800 0 800 800"), (2, "pidin_end_ns", 10),
+            (2, "credential_sample", None),
             (2, "reaped_ns", 16_000_000_000), (2, "started_ns", 2),
             (2, "node_absent_after", False),
         ):
@@ -45,3 +46,25 @@ EDU F4 END result=0
                 data[target][key] = value
                 with self.assertRaises(ValueError):
                     evaluate(*data)
+
+    def test_credential_sample_must_match_this_window(self):
+        for field, value in (
+            ("pid", 100), ("boot_id", "other"), ("owner_run", "other"),
+            ("observe_row_ns", 3), ("started_ns", 4), ("finished_ns", 7),
+            ("finished_ns", 5), ("finished_ns", 6.0), ("exit_status", False),
+            ("exit_status", 1), ("output", b"101 800 0 800 800"),
+            ("output", b"101 800 800 800 800\n101 800 800 800 800"),
+        ):
+            with self.subTest(field=field, value=value):
+                pins, wrong, correct = self.rows()
+                correct["credential_sample"][field] = value
+                with self.assertRaises(ValueError):
+                    evaluate(pins, wrong, correct)
+
+    def test_late_end_cannot_extend_five_second_credential_window(self):
+        pins, wrong, correct = self.rows()
+        correct.update(end_row_ns=6_000_000_000, reaped_ns=7_000_000_000)
+        # Even though END has not been read, OBSERVE + five seconds has elapsed.
+        correct["credential_sample"]["finished_ns"] = correct["observe_row_ns"] + 5_000_000_000
+        with self.assertRaisesRegex(ValueError, "five-second"):
+            evaluate(pins, wrong, correct)

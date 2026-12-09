@@ -103,7 +103,12 @@ with the QNX API fails, preserve the exact failure; do not expand grants.
 The offline `tools/edu_f4_gate.py` review checks fixture and ELF pins,
 non-overlap, ordered application rows, watchdog window, wait status and
 path/PID custody evidence. It also requires a successful PID-scoped
-command entirely between the observed OBSERVE and END markers, with
-exactly one matching credential row in the full independently collected
-pidin output (and an optionally pinned exact stock header). It does not
-collect or authenticate those facts and never grants native acceptance.
+command entirely between the observed OBSERVE and END markers and
+completed less than five seconds after OBSERVE. Collect command start,
+completion, exit status, and full raw pidin output together as a
+`credential_sample` bound to the owned PID, boot, owner run, and the
+monotonic timestamp of this OBSERVE marker. Use the same monotonic clock
+for marker and command timestamps. Require exactly one matching credential
+row (and an optionally pinned exact stock header). The outer owner must
+capture the markers promptly and verify custody; the offline gate cannot
+authenticate timestamps or prove native acceptance.

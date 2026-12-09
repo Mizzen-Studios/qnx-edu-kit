@@ -24,6 +24,15 @@ F1, F2, F4, or another EDU driver. Retain all attempts separately.
   observations to `tools/edu_f3_gate.py`, bind them to actual owned child
   handles and logs, and durably retain evidence. That guarded serial
   integration is not supplied or verified by the host custody test.
+  Retain the fresh private `owner.log` as well as the live replies. The
+  owner syncs operation outcomes to that file before reporting them on
+  stdout, ignores SIGPIPE itself (not in spawned children), and records
+  each abort stop/wait outcome there if the reply pipe is lost. The
+  journal is evidence to inspect on failure, not a substitute for a
+  working transport or for outer cleanup.
+- Host policy rehearsal uses a recorded stop row only; the host adapter
+  is never sent the owned-driver kill action. Both paths must pass the
+  same held-write/ACK/REPLY and EAGAIN checks before proceeding.
 
 ## Single sequence (no retry)
 

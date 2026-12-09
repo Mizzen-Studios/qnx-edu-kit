@@ -76,13 +76,49 @@ static int take(char *line, size_t len, long long end)
     return 0;
 }
 
-static int stop(struct f3_child *driver, long long end)
+/* Keep the real wait outcome independently of the live reply transport. */
+static int record(FILE *receipt, const char *row)
 {
-    int error = f3_stop_driver(driver);
-    if (error && error != ESRCH) return error;
-    error = wait_child(driver, end);
+    return fputs(row, receipt) == EOF || fflush(receipt) == EOF ||
+           fsync(fileno(receipt)) < 0 ? EIO : 0;
+}
+
+static void outcome(int status, const char **kind, int *code)
+{
+    if (WIFEXITED(status)) {
+        *kind = "exit";
+        *code = WEXITSTATUS(status);
+    } else if (WIFSIGNALED(status)) {
+        *kind = "signal";
+        *code = WTERMSIG(status);
+    }
+}
+
+static int finish(struct f3_child *child, long long end, int stop,
+                  const char **kind, int *code, int *send_errno)
+{
+    if (stop) *send_errno = f3_stop_driver(child);
+    int error = wait_child(child, end);
     if (error) return error;
-    return WIFSIGNALED(driver->status) && WTERMSIG(driver->status) == SIGKILL ? 0 : EIO;
+    outcome(child->status, kind, code);
+    if (stop && *send_errno && *send_errno != ESRCH) return *send_errno;
+    return stop && (!WIFSIGNALED(child->status) || *code != SIGKILL) ? EIO : 0;
+}
+
+static int record_cleanup(FILE *receipt, const char *step, struct f3_child *child,
+                          int stop, long long deadline)
+{
+    if (child->pid <= 1) return 0;
+    pid_t pid = child->pid;
+    int code = 0, send_errno = 0;
+    const char *kind = "unconfirmed";
+    int error = finish(child, deadline, stop, &kind, &code, &send_errno);
+    char row[160];
+    snprintf(row, sizeof(row),
+             "EDU F3 OWNER step=%s pid=%ld kind=%s code=%d errno=%d send_errno=%d\n",
+             step, (long)pid, kind, code, error, send_errno);
+    int saved = record(receipt, row);
+    return error || saved;
 }
 
 int main(int argc, char **argv)
@@ -109,6 +145,11 @@ int main(int argc, char **argv)
     long long begin = ms();
     if (begin < 0) return 2;
     long long end = begin + 120000;
+    int fd = open("owner.log", O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+    if (fd < 0) return 2;
+    FILE *receipt = fdopen(fd, "w");
+    if (!receipt) { close(fd); return 2; }
+    int receipt_failed = 0;
     for (unsigned i = 0; i < sizeof(steps) / sizeof(*steps); ++i) {
         char line[32];
         if (!take(line, sizeof(line), end) || strcmp(line, steps[i])) break;
@@ -117,41 +158,43 @@ int main(int argc, char **argv)
         if (deadline < 0 || deadline >= end) break;
         deadline += 15000;
         if (deadline > end) deadline = end;
-        int error = 0, code = 0;
+        int error = 0, code = 0, send_errno = 0;
         pid_t pid = slot->pid;
         const char *kind = "spawn";
         if (commands[i]) {
             error = start(slot, commands[i], logs[i]);
             pid = slot->pid;
-        } else if (i == 2 || i == 7) {
-            kind = "signal";
-            error = stop(slot, deadline);
-            if (!error) code = WTERMSIG(slot->status);
         } else {
-            kind = "exit";
-            error = wait_child(slot, deadline);
-            if (!error && !WIFEXITED(slot->status)) error = EIO;
-            if (!error) code = WEXITSTATUS(slot->status);
-            if (!error && code != (i == 3 ? 3 : 0)) error = EIO;
+            int stop = i == 2 || i == 7;
+            kind = "unconfirmed";
+            error = finish(slot, deadline, stop, &kind, &code, &send_errno);
+            if (!error && !stop && (!WIFEXITED(slot->status) || code != (i == 3 ? 3 : 0)))
+                error = EIO;
         }
-        if (printf("EDU F3 OWNER step=%s pid=%ld kind=%s code=%d errno=%d\n",
-               steps[i], (long)pid, kind, code, error) < 0) break;
-        if (error) break;
-        if (i == 7) return 0;
+        char row[160], journal[192];
+        snprintf(row, sizeof(row), "EDU F3 OWNER step=%s pid=%ld kind=%s code=%d errno=%d",
+                 steps[i], (long)pid, kind, code, error);
+        snprintf(journal, sizeof(journal), "%s send_errno=%d\n", row, send_errno);
+        if (record(receipt, journal)) { receipt_failed = 1; break; }
+        if (printf("%s\n", row) < 0 || error) break;
+        if (i == 7) return fclose(receipt) == 0 ? 0 : 5;
     }
     fputs("EDU F3 OWNER abort\n", stderr);
+    receipt_failed |= record(receipt, "EDU F3 OWNER abort\n") != 0;
     /* Never kill either observer. If they do not finish after stopping the
      * driver, the outer controller must stop the disposable guest. */
     long long abort = ms();
     int cleanup = abort < 0;
     if (abort >= 0) {
         abort += 30000;
-        struct f3_child *drivers[] = {&old, &replacement};
-        for (unsigned i = 0; i < sizeof(drivers) / sizeof(*drivers); ++i)
-            if (drivers[i]->pid > 1 && stop(drivers[i], abort)) cleanup = 1;
-        if (writer.pid > 1 && wait_child(&writer, abort)) cleanup = 1;
-        if (reader.pid > 1 && wait_child(&reader, abort)) cleanup = 1;
+        cleanup |= record_cleanup(receipt, "abort-trap", &old, 1, abort);
+        cleanup |= record_cleanup(receipt, "abort-replacement", &replacement, 1, abort);
+        cleanup |= record_cleanup(receipt, "abort-observer", &writer, 0, abort);
+        cleanup |= record_cleanup(receipt, "abort-reader", &reader, 0, abort);
     }
+    if (cleanup || receipt_failed)
+        record(receipt, "EDU F3 OWNER cleanup or receipt unconfirmed\n");
+    cleanup |= fclose(receipt) != 0 || receipt_failed;
     if (cleanup) fputs("EDU F3 OWNER cleanup unconfirmed\n", stderr);
     return cleanup ? 5 : 2;
 }
