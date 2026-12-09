@@ -1,4 +1,5 @@
 """Owned stock-native console, file-queued commands; no custom IFS or SDK launch. Stock artifact reuse, not generation."""
+from edu_fast_stage import stage
 import argparse,fcntl,hashlib,json,os,re,selectors,shlex,signal,subprocess,time
 from pathlib import Path
 from stock_console_io import controller_alive, durable_json, reap_and_record, transfer, wait_line
@@ -40,6 +41,7 @@ if a.stock_admission:
 (control/'owner-start.json').write_text(json.dumps(r,indent=2)+'\n')
 proc=None;sel=None;serial=bytearray();started=time.monotonic();lastsample=0;samples=[]
 stop_signal=None
+binary_window=False
 def handle_stop(signum, frame):
  global stop_signal
  stop_signal=signal.Signals(signum).name
@@ -67,14 +69,18 @@ def pump(wait=.05):
   b=os.read(proc.stdout.fileno(),65536)
   if b:
    serial.extend(b)
-   with (control/'serial.private').open('ab') as log:log.write(b)
+   if not binary_window:
+    with (control/'serial.private').open('ab') as log:log.write(b)
   elif proc.poll() is not None:raise RuntimeError('QEMU exit '+str(proc.returncode))
 def send(text, interrupt=False):
  b=(text if interrupt else text+'\n').encode()
+ write_wire(b, float('inf'))
+def write_wire(b, deadline):
  for i in range(0,len(b),96):
   pending=memoryview(b[i:i+96])
   while pending:
    check_active()
+   if time.monotonic() >= deadline:raise TimeoutError('serial write deadline')
    try:pending=pending[os.write(proc.stdin.fileno(),pending):]
    except BlockingIOError:pump(.01)
   if i+96<len(b):time.sleep(.01)
@@ -103,6 +109,16 @@ try:
     if proc.poll()!=0: raise RuntimeError('missing clean guest-requested QEMU exit')
     r['status']='GUEST_SHUTDOWN'
     result.update(status='DONE',output=bytes(serial[start:]).decode(errors='replace'))
+   elif req['kind']=='fast-transfer':
+    binary_window=True
+    try:
+     with (control/(ident+'.staging.jsonl')).open('x') as events:
+      def event(item):
+       events.write(json.dumps(item)+'\n');events.flush();os.fsync(events.fileno())
+      verified=stage(req,serial,write_wire,pump,event,a.timeout-(time.monotonic()-started))
+     result.update(verified,status='DONE')
+    finally:
+     binary_window=False
    elif req['kind']=='transfer':
     def exchange(text, marker):
      start=len(serial);send(text);until(marker,start,20)

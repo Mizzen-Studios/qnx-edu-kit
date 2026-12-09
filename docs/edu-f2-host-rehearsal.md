@@ -53,3 +53,42 @@ QEMU, or QNX. Full suite: 206 cases, 2 unrelated skips.
 - Preserve prior receipts; require fresh control and unchanged input pins,
   same-boot target readbacks and F2 oracle results, clean guest shutdown,
   matching owner teardown/final evidence, and post-run host checks.
+
+## Fast staging and whole-runner ownership
+
+The section above records the historical 128-byte rehearsal. The current F2
+route adopts the HostShare 999ea49 contract, using the same transfer and
+detached runner primitives with an EDU-specific destination allowlist.
+It disables and checks terminal echo, proves the 896-wire-byte command
+boundary before touching the destination, uses up to 192 data bytes per
+chunk and requires standalone nonce/sequence/offset ACKs with no retries.
+The per-exchange limit is 20 seconds; full uniquely framed `od` readback
+must have status zero and match every source byte before chmod or execution.
+Output is hashed on the host; staging logs retain metadata, not binary
+windows. The readback limit is 120 seconds inside the shared 900-second
+owner window. These changes apply to F2, not the other learner routes.
+
+For a host-only rehearsal with private retained build inputs, submit and
+collect independently (use fresh private paths):
+
+```sh
+python3 tools/bounded_runner.py launch "$SERVICE_RECEIPT" --seconds 1020 -- \
+  python3 "$PWD/tools/rehearse_f2_staging.py" "$BUILD_RECEIPT" "$ELF_DIR" "$STAGING_RECEIPT"
+python3 tools/bounded_runner.py collect "$SERVICE_RECEIPT" --wait 30
+```
+
+Check the staging result independently of service success. The Linux TTY
+rehearsal never runs the ELF and does not validate QNX shell, TTY, or speed.
+A separately authorized native F2 run must pass `--service-receipt` to
+`edu_f2_target.py --execute-target`; submission is not completion. Its
+controller, lease, console and emulator share one service subtree.
+Collect exit and subtree emptiness, and separately verify the owner and
+guest receipts. No native run is authorized by this document.
+
+The retained driver (174,664 bytes) verified in 115.844 seconds with 912
+ACKs; the client (66,464 bytes) verified in 43.953 seconds with 349 ACKs.
+Both hit the 896-byte probe boundary and matched the pinned SHA-256 values
+above by full readback and an independent staged-file hash. The host shell
+was reaped and both temporary files were absent. The detached service
+exited 0 and its captured cgroup was removed. No ELF execution, lease,
+SDK launch, or QEMU was used.

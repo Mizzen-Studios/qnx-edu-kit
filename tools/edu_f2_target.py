@@ -112,9 +112,7 @@ def boot(host, fd, shared, elf_hashes):
     serial = control / "serial.private"
     deadline = time.monotonic() + 900
     env = dict(os.environ, EDU_STOCK_LEASE_FD=str(fd))
-    command = ["systemd-run", "--user", "--scope", "--quiet", "-p", "CPUQuota=100%",
-               "-p", "MemoryMax=2G", "-p", "MemorySwapMax=0", "nice", "-n", "15",
-               sys.executable, str(ROOT / "scripts/stock_console.py"), "--stock", str(host.pinned),
+    command = [sys.executable, str(ROOT / "scripts/stock_console.py"), "--stock", str(host.pinned),
                "--overlay", str(control / "state.qcow2"), "--control", str(control), "--timeout", "900"]
 
     def wait_for(predicate):
@@ -152,12 +150,9 @@ def boot(host, fd, shared, elf_hashes):
                           'echo "F2_TARGET $(uname -s) $(uname -r) $(uname -m)"'))
             for name, digest in elf_hashes.items():
                 target = DIR + "/" + name
-                request(name + "-transfer", kind="transfer", source=str(shared / name),
-                        sha256=digest, bytes=(shared / name).stat().st_size, target=target)
-                request(name + "-readback", kind="send",
-                        text=f"echo STOCK_BYTES_BEGIN; od -An -v -tx1 {target}; echo STOCK_BYTES_END",
-                        marker="STOCK_BYTES_END", timeout=75)
-                if not stock.byte_check(control, {"binary_sha256": digest}, name + "-readback"):
+                verified = request(name + "-transfer", kind="fast-transfer", source=str(shared / name),
+                                   sha256=digest, bytes=(shared / name).stat().st_size, target=target)
+                if verified.get("sha256") != digest or verified.get("verified_before_execution") is not True:
                     raise ValueError("serial ELF verification failed; do not execute " + name)
             require(sense(request, "chmod", f"chmod 700 {DRIVER} {CLIENT}; echo F2_CHMOD=$?"),
                     "F2_CHMOD=0")
@@ -215,6 +210,8 @@ def main():
     parser.add_argument("--work", type=Path, required=True)
     parser.add_argument("--pinned", type=Path, required=True)
     parser.add_argument("--execute-target", action="store_true")
+    parser.add_argument("--service-receipt", type=Path)
+    parser.add_argument("--service-worker", action="store_true")
     args = parser.parse_args()
     host = SplitHost(args.work.resolve(), args.pinned)
     host.idle()
@@ -224,12 +221,26 @@ def main():
     if not args.execute_target:
         print("F2 target pins verified; no lease or boot")
         return
+    if args.service_receipt is None:
+        parser.error("--execute-target requires --service-receipt")
+    receipt = args.service_receipt.resolve()
+    if not args.service_worker:
+        from bounded_runner import launch
+        print(launch(receipt, 1020, [sys.executable, str(Path(__file__).resolve()),
+              "--work", str(args.work.resolve()), "--pinned", str(args.pinned.resolve()),
+              "--execute-target", "--service-worker", "--service-receipt", str(receipt)]))
+        return
+    start = json.loads((receipt / "started.json").read_text())
+    cgroup = next(line[3:] for line in Path("/proc/self/cgroup").read_text().splitlines()
+                  if line.startswith("0::"))
+    if start["pid"] != os.getpid() or start["cgroup"] != cgroup:
+        raise ValueError("target worker must be the detached service main process")
     with host.slot() as fd:
         available = next(int(line.split()[1]) for line in Path("/proc/meminfo").read_text().splitlines()
                          if line.startswith("MemAvailable:"))
         if available * 1024 < 2147483648 + 67108864:
             raise ValueError("insufficient actual host memory headroom")
-        if any(shutil.which(cmd) is None for cmd in ("qemu-system-x86_64", "qemu-img", "systemd-run", "nice")):
+        if any(shutil.which(cmd) is None for cmd in ("qemu-system-x86_64", "qemu-img")):
             raise ValueError("missing required capped target launcher")
         if sys.flags.optimize or os.getenv("PYTHONOPTIMIZE", "") not in ("", "0"):
             raise ValueError("stock owner requires assertions")
