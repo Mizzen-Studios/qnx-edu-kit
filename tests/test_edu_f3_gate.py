@@ -65,6 +65,8 @@ class EduF3Gate(unittest.TestCase):
             ("observer_exit", "raw_sha256", "bad", "replacement_quiescent"),
             ("replacement_quiescent", "owned_exclusive_pci", False, "replacement_ready"),
             ("replacement_ready", "pid", 20, "replacement_irq"),
+            ("replacement_irq", "ack", 1, "replacement_result"),
+            ("replacement_result", "pid", 21, "cleanup"),
         ):
             with self.subTest(event=event):
                 owner = Owner()

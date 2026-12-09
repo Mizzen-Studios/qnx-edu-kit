@@ -177,8 +177,18 @@ def supervise(owner, *, pins, errno_explanation, clock, source):
                 "replacement identity changed")
         # Adapter must launch the fresh observer here, then collect IRQ
         # before the corresponding result readback; it must not launch twice.
-        step("replacement_irq", driver_pid=replacement_pid)
-        step("replacement_result", driver_pid=replacement_pid)
+        irq = step("replacement_irq", driver_pid=replacement_pid)
+        require(irq.get("pid") == replacement_pid and irq.get("sequence") == 1
+                and irq.get("ack") == 0 and irq.get("factorial") == 3628800,
+                "fresh replacement IRQ not proven")
+        result = step("replacement_result", driver_pid=replacement_pid)
+        require(type(result.get("pid")) is int and result["pid"] > 1
+                and result["pid"] not in (old, held["pid"], replacement_pid)
+                and result.get("observer_readback_sha256") == pins["observer_sha256"]
+                and result.get("driver_pid") == replacement_pid and result.get("sequence") == 1
+                and result.get("input") == 10 and result.get("write_rc") == 3
+                and result.get("factorial") == 3628800 and result.get("exit_status") == 0,
+                "fresh replacement result not proven")
         step("cleanup", limit=30)
         receipt = evaluate(events, raw, pins=pins, errno_explanation=errno_explanation,
                            source=source)
