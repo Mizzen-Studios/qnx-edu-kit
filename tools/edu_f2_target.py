@@ -194,11 +194,12 @@ def bound_build(host):
     shared = case / "build"
     if build["offline_sdk"] != dict(verify_stop(case, 0, CAPS), build_job_rc=0):
         raise ValueError("offline SDK evidence does not match build receipt")
+    # Verify the retained SDK inputs against the historical build commit,
+    # not the working tree (which may contain later, out-of-scope F3 edits).
     sources = {name: subprocess.check_output(
         ["git", "show", PIN + ":native/" + name], cwd=ROOT) for name in SOURCES}
     if (build["source_sha256"] != {n: digest(b) for n, b in sources.items()}
-            or any((shared / n).read_bytes() != b or (ROOT / "native" / n).read_bytes() != b
-                   for n, b in sources.items())):
+            or any((shared / n).read_bytes() != b for n, b in sources.items())):
         raise ValueError("source binding mismatch")
     if build["elf_sha256"] != {n: verify_elf((shared / n).read_bytes()) for n in BINARIES}:
         raise ValueError("build ELF binding mismatch")
@@ -228,7 +229,9 @@ def main():
         from bounded_runner import launch
         print(launch(receipt, 1020, [sys.executable, str(Path(__file__).resolve()),
               "--work", str(args.work.resolve()), "--pinned", str(args.pinned.resolve()),
-              "--execute-target", "--service-worker", "--service-receipt", str(receipt)]))
+              "--execute-target", "--service-worker", "--service-receipt", str(receipt)],
+              env={k: os.environ[k] for k in ("EDU_CONTROLLER", "EDU_SDP_ENV",
+                   "EDU_SPLIT_APPROVED", "EDU_LEASE_PATH") if k in os.environ}))
         return
     start = json.loads((receipt / "started.json").read_text())
     cgroup = next(line[3:] for line in Path("/proc/self/cgroup").read_text().splitlines()

@@ -21,6 +21,8 @@ def main():
     parser.add_argument("build", type=Path)
     parser.add_argument("elf_dir", type=Path)
     parser.add_argument("receipt", type=Path)
+    parser.add_argument("--linux-chroot", type=Path,
+                        help="optional prepared private BusyBox jail, with /data/edu-f2")
     args = parser.parse_args()
     pins = json.loads(args.build.read_text())["elf_sha256"]
     names = ("edu_async", "edu_async_client")
@@ -31,7 +33,17 @@ def main():
     deadline = time.monotonic() + 900
     targets = []
     master, slave = pty.openpty()
-    with subprocess.Popen(["/bin/sh"], stdin=slave, stdout=subprocess.PIPE,
+    if args.linux_chroot:
+        from edu_f2_target import DIR
+        root = args.linux_chroot.resolve(strict=True)
+        if not root.is_dir() or root == Path("/") or not (root / DIR.lstrip("/")).is_dir():
+            raise ValueError("invalid private rehearsal chroot")
+        command = ["sudo", "-n", "chroot", f"--userspec={os.getuid()}:{os.getgid()}",
+                   str(root), "/bin/sh"]
+    else:
+        root = Path("/")
+        command = ["/bin/sh"]
+    with subprocess.Popen(command, stdin=slave, stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT) as shell:
         os.close(slave)
         os.set_blocking(master, False)
@@ -64,7 +76,11 @@ def main():
                 with source.open("rb") as stream:
                     if stream.read(4) != b"\x7fELF":
                         raise ValueError("not a retained ELF")
-                target = Path("/tmp") / ("edu-" + uuid.uuid4().hex[:20])
+                wire_target = (Path(DIR) / name if args.linux_chroot else
+                               Path("/tmp") / ("edu-" + uuid.uuid4().hex[:20]))
+                target = root / str(wire_target).lstrip("/")
+                if target.exists() or target.is_symlink():
+                    raise ValueError("rehearsal destination already exists")
                 targets.append(target)
                 started = time.monotonic()
                 with (args.receipt / (name + ".events.jsonl")).open("x") as log:
@@ -72,12 +88,12 @@ def main():
                         log.write(json.dumps(item) + "\n")
                         log.flush()
                         os.fsync(log.fileno())
-                    item = stage({"source": source, "target": str(target), "sha256": pins[name],
+                    item = stage({"source": source, "target": str(wire_target), "sha256": pins[name],
                                   "bytes": source.stat().st_size}, serial, send, pump, event,
                                  deadline - time.monotonic())
                 if hashlib.sha256(target.read_bytes()).hexdigest() != pins[name]:
                     raise ValueError("independent staged file hash mismatch")
-                report["files"][name] = dict(item, seconds=round(time.monotonic() - started, 3))
+                report["files"][name] = dict(item, target=str(wire_target), seconds=round(time.monotonic() - started, 3))
             report["status"] = "VERIFIED"
         finally:
             shell.terminate()

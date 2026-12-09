@@ -88,7 +88,8 @@ def until(marker,start,timeout):
  return wait_line(marker,serial,start,pump,timeout)
 try:
  check_active()
- proc=subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT);r['pid']=proc.pid;os.set_blocking(proc.stdin.fileno(),False);sel=selectors.DefaultSelector();sel.register(proc.stdout,selectors.EVENT_READ);print('NATIVE_STARTED pid='+str(proc.pid),flush=True)
+ # Keep the inherited lock in the emulator as well if its owner is killed.
+ proc=subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,pass_fds=(lease,) if lease is not None and a.controller_fd is not None else ());r['pid']=proc.pid;os.set_blocking(proc.stdin.fileno(),False);sel=selectors.DefaultSelector();sel.register(proc.stdout,selectors.EVENT_READ);print('NATIVE_STARTED pid='+str(proc.pid),flush=True)
  while True:
   pump()
   jobs=sorted(queue.glob('*.json'))

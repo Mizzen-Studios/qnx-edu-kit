@@ -36,6 +36,24 @@ class FastStage(unittest.TestCase):
         self.assertEqual(len(wires), 4)
         self.assertTrue(all(len(wire) <= 896 for wire in wires))
 
+    def test_full_production_line_bounds(self):
+        for name, size in (("edu_async", 174664), ("edu_async_client", 66464),
+                           ("x" * 24, 256 * 1024)):
+            wires = []
+            payload = b"\xff" * size
+            target = "/data/edu-f2/" + name
+
+            def exchange(wire, marker, timeout):
+                wires.append(wire)
+                return b"\n" + marker + b"\n"
+
+            result = transfer(payload, target, exchange, lambda _: None,
+                              readback=lambda *_: payload)
+            self.assertEqual(len(wires[0]), 896)
+            self.assertIn(target.encode(), wires[1])
+            self.assertTrue(all(len(wire) <= 896 for wire in wires))
+            self.assertEqual(result["bytes"], size)
+
     def test_readback_rejects_ambiguous_or_malformed_frames(self):
         self.assertEqual(parse_readback(b"BEGIN\r\n 00 ff\r\nEND\n", b"BEGIN", b"END"),
                          b"\x00\xff")
