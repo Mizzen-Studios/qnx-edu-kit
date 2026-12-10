@@ -104,7 +104,7 @@ def held_write(driver_log, observer_log, pidin_threads, *, observer_pid):
     matching = [line for line in pidin_threads.splitlines()
                 if re.match(rf"\s*{observer_pid}\s+[0-9]+\s+", line)]
     if len(matching) != 1 or not re.fullmatch(
-        rf"\s*{observer_pid}\s+1\s+.*\bedu_async_client\b.*\bREPLY\b.*", matching[0]
+        rf"\s*{observer_pid}\s+1\s+edu_async_client\s+\d+[rfo]?\s+REPLY(?:\s+\d+)?\s*", matching[0]
     ):
         raise ValueError("owned observer not independently observed in REPLY")
     return matching[0]
