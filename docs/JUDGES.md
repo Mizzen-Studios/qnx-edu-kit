@@ -17,6 +17,8 @@ python3 scripts/render_site.py --check
 
 No EDU_* variables, QNX licence, SDK, guest image, native lease or hardware are needed. Use sh rather than relying on downloaded executable permission bits. Do not run bare verify.sh: its separate native gate needs legal external inputs. Open [the local tutorial](site/index.html) after these checks.
 
+**Recorded missing-reply lesson:** [10 Dec video](https://youtu.be/nKoNnGrwyS0) and [F2 R4 recording receipt](acceptance/edu-video-capture-20261210/RESULT.md). The receipt times commands, not individual serial lines. F3/F4 remain host-only.
+
 Historical **BLOCKED_NATIVE_TIMEOUT** describes the 9 November single-host attempt only, with unverified cause. It is not a banner for the later successful 13 November split-host journey below. Conversely, that historical success does not close the 19 November independently built stock/reserve blocker or prove the current tip natively. [Current status](../STATUS.md).
 
 ## Proven coherent journey — historical, exact source-bound
