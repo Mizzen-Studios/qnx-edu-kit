@@ -78,3 +78,11 @@ EDU F4 END result=0
         fields["output"] = fields["output"].replace(b"UID EUID", b"EUID UID")
         with self.assertRaisesRegex(ValueError, "pidin header mismatch"):
             evaluate(pins, wrong, correct)
+
+    def test_malformed_credential_header_pins_fail_closed(self):
+        for header in (False, "PID UID EUID GID EGID", b" ", b"PID UID\nEUID GID EGID"):
+            with self.subTest(header=header):
+                pins, wrong, correct = self.rows()
+                pins["pidin_header"] = header
+                with self.assertRaisesRegex(ValueError, "invalid pidin header pin"):
+                    evaluate(pins, wrong, correct)

@@ -73,8 +73,11 @@ def evaluate(pins, wrong, correct):
     # Retain the full command capture. A header is optional; the exact
     # stock header is separately pinned rather than guessed on the host.
     output = [line.split() for line in sample["output"].splitlines() if line.strip()]
-    if pins.get("pidin_header") is not None:
-        require(output and output[0] == pins["pidin_header"].split(), "pidin header mismatch")
+    header = pins.get("pidin_header")
+    if header is not None:
+        require(isinstance(header, bytes) and len(header.splitlines()) == 1
+                and bool(header.split()), "invalid pidin header pin")
+        require(output and output[0] == header.split(), "pidin header mismatch")
         output = output[1:]
     require(output == [[str(correct["pid"]).encode()] + [str(identity).encode()] * 4],
             "independent credentials absent or inconsistent")
