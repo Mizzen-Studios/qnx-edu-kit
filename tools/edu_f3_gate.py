@@ -39,6 +39,13 @@ def validate_pins(pins):
                 ("owner_run", "boot_id")), "missing identity pin")
 
 
+def check_owner_pin(first, pins):
+    pin = pins.get("owner_sha256")
+    require(isinstance(pin, str) and re.fullmatch(r"[0-9a-f]{64}", pin)
+            and first.get("owner_readback_sha256") == pin,
+            "owner ELF readback not pinned")
+
+
 def evaluate(events, observer_log, *, pins, errno_explanation, source):
     """Check a trusted owner's structured capture against independent run pins.
 
@@ -87,7 +94,8 @@ def evaluate(events, observer_log, *, pins, errno_explanation, source):
     if source == "QNX_SERIAL":
         require(type(pins.get("qnx_sigkill")) is int and pins["qnx_sigkill"] > 0,
                 "missing numeric QNX SIGKILL pin")
-        owner_wait(gone["owner_row"], step="stop-trap", pid=old,
+        check_owner_pin(first, pins)
+        owner_wait(gone.get("owner_row", ""), step="stop-trap", pid=old,
                    kind="signal", code=pins["qnx_sigkill"])
         owner_wait(failed["owner_row"], step="collect-observer", pid=writer,
                    kind="exit", code=3)
@@ -102,6 +110,11 @@ def evaluate(events, observer_log, *, pins, errno_explanation, source):
             and result.get("driver_pid") == new and result.get("input") == 10
             and result.get("write_rc") == 3 and result.get("factorial") == 3628800
             and result.get("exit_status") == 0, "fresh IRQ/result not proven")
+    if source == "QNX_SERIAL":
+        owner_wait(result.get("owner_row", ""), step="collect-reader",
+                   pid=reader, kind="exit", code=0)
+        owner_wait(end.get("replacement_owner_row", ""), step="stop-replacement",
+                   pid=new, kind="signal", code=pins["qnx_sigkill"])
     require(all(end.get(key) is True for key in ("children_reaped", "endpoint_absent",
                                                 "guest_clean_shutdown", "owner_reaped",
                                                 "lease_released")), "cleanup incomplete")
@@ -169,6 +182,8 @@ def _supervise(owner, *, pins, errno_explanation, clock, source):
                 first.get("stock_sha256") == pins["stock_sha256"] and
                 first.get("driver_readback_sha256") == pins["driver_sha256"],
                 "initial driver not pinned")
+        if source == "QNX_SERIAL":
+            check_owner_pin(first, pins)
         old = first["pid"]
         held = step("observer_reply", driver_pid=old)
         require(type(held.get("pid")) is int and held["pid"] > 1 and held["pid"] != old and
@@ -231,6 +246,9 @@ def _supervise(owner, *, pins, errno_explanation, clock, source):
                 and result.get("input") == 10 and result.get("write_rc") == 3
                 and result.get("factorial") == 3628800 and result.get("exit_status") == 0,
                 "fresh replacement result not proven")
+        if source == "QNX_SERIAL":
+            owner_wait(result.get("owner_row", ""), step="collect-reader",
+                       pid=result["pid"], kind="exit", code=0)
         step("cleanup", limit=30)
         receipt = evaluate(events, raw, pins=pins, errno_explanation=errno_explanation,
                            source=source)

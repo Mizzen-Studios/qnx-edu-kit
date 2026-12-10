@@ -104,7 +104,8 @@ class EduF3Gate(unittest.TestCase):
 
     def test_native_source_needs_independent_rows_before_stop(self):
         owner = Owner()
-        pins = dict(PINS, qnx_sigkill=9)
+        pins = dict(PINS, qnx_sigkill=9, owner_sha256="e"*64)
+        owner.rows["first_ready"]["owner_readback_sha256"] = pins["owner_sha256"]
         owner.rows["observer_reply"].update(driver_log="", waiting_log="", pidin_threads="")
         with self.assertRaises(ValueError):
             supervise(owner, pins=pins, errno_explanation={77: "test only"},
@@ -113,7 +114,8 @@ class EduF3Gate(unittest.TestCase):
 
     def test_inconsistent_raw_wait_refuses_replacement(self):
         owner = Owner()
-        pins = dict(PINS, qnx_sigkill=9)
+        pins = dict(PINS, qnx_sigkill=9, owner_sha256="e"*64)
+        owner.rows["first_ready"]["owner_readback_sha256"] = pins["owner_sha256"]
         owner.rows["old_driver_gone"]["owner_row"] = (
             "EDU F3 OWNER step=stop-trap pid=20 kind=exit code=9 errno=0")
         with self.assertRaises(ValueError):
@@ -122,6 +124,26 @@ class EduF3Gate(unittest.TestCase):
         self.assertIn("kill_owned_driver", owner.calls)
         self.assertNotIn("replacement_quiescent", owner.calls)
         self.assertEqual(owner.calls[-1], "abort")
+
+    def test_qnx_review_requires_owner_and_final_wait_rows(self):
+        for event, key, expected in (
+            ("first_ready", "owner_readback_sha256", "owner ELF"),
+            ("replacement_result", "owner_row", "owner child status"),
+            ("cleanup", "replacement_owner_row", "owner child status"),
+        ):
+            with self.subTest(event=event):
+                owner = Owner()
+                pins = dict(PINS, qnx_sigkill=9, owner_sha256="e"*64)
+                owner.rows["first_ready"]["owner_readback_sha256"] = pins["owner_sha256"]
+                owner.rows["old_driver_gone"]["owner_row"] = "EDU F3 OWNER step=stop-trap pid=20 kind=signal code=9 errno=0"
+                owner.rows["observer_exit"]["owner_row"] = "EDU F3 OWNER step=collect-observer pid=21 kind=exit code=3 errno=0"
+                owner.rows["replacement_result"]["owner_row"] = "EDU F3 OWNER step=collect-reader pid=23 kind=exit code=0 errno=0"
+                owner.rows["cleanup"]["replacement_owner_row"] = "EDU F3 OWNER step=stop-replacement pid=22 kind=signal code=9 errno=0"
+                self.assertEqual(supervise(owner, pins=pins, errno_explanation={77: "fixture"},
+                                           clock=lambda: 100)["native_acceptance"], "NOT_EVALUATED")
+                del owner.rows[event][key]
+                with self.assertRaisesRegex(ValueError, expected):
+                    supervise(owner, pins=pins, errno_explanation={77: "fixture"}, clock=lambda: 100)
 
     def test_synthetic_replay_does_not_require_owner(self):
         owner = Owner()
