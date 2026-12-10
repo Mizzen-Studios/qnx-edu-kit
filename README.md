@@ -1,5 +1,7 @@
 # Learn to write a QNX device driver
 
+**10 Dec recording:** [video](https://youtu.be/nKoNnGrwyS0) · [recording-run receipt](docs/acceptance/edu-video-capture-20261210/RESULT.md).
+
 **Managed QNX host:** Native and SDK launch recipes below are historical
 or standalone. Do not run them on the shared host. Only the
 [guarded F2 R4 route](docs/f2-r4-payload-gate.md) is a current managed-host

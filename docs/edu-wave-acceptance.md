@@ -1,5 +1,7 @@
 # Combined EDU acceptance review — host preparation only
 
+**10 Dec recording:** [video](https://youtu.be/nKoNnGrwyS0) · [recording-run receipt](acceptance/edu-video-capture-20261210/RESULT.md).
+
 HostShare owns admission. This checklist authorizes no SDK launch, QNX boot,
 lease takeover, credential change, or publication. Preserve the original
 F1 and all three F2 target receipts and keep later attempts separately numbered.

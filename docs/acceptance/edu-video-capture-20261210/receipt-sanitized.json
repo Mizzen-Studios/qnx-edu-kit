@@ -1,0 +1,97 @@
+{
+  "date": "2026-12-10",
+  "purpose": "recording run approved on 10 Dec 2026",
+  "video": "https://youtu.be/nKoNnGrwyS0",
+  "target_boots": 1,
+  "result": "PASS_F2_R4_LESSON",
+  "ifs_sha256": "68bbe1b49a9b723c09d152773ee323ec6ab576eb29de933bfe3f08fdae21c753",
+  "disk_sha256": "0aee00c281f8eeb5b02c66555ed9517e317bb1503002a19dbf2b0155de336532",
+  "elf_sha256": {
+    "edu_async": "8db0e84b1d833af453aac6321efb941180e48992a97cc81ce77b74f78e684e01",
+    "edu_async_client": "54a0fad3b6e8642bb5abaeb3c20fa4e79f40d71574186330f991f509caf95f2f"
+  },
+  "qemu_exit_rc": 0,
+  "stopped_reaped": true,
+  "command_clock": "host Unix seconds, not per-line serial timestamps",
+  "commands": [
+    {
+      "id": "mkdir",
+      "started": 1796915802.647771,
+      "ended": 1796915803.070689,
+      "status": "DONE"
+    },
+    {
+      "id": "edu_async-transfer",
+      "started": 1796915803.1723223,
+      "ended": 1796916216.7346346,
+      "status": "DONE"
+    },
+    {
+      "id": "edu_async_client-transfer",
+      "started": 1796916216.8362203,
+      "ended": 1796916376.2013843,
+      "status": "DONE"
+    },
+    {
+      "id": "chmod",
+      "started": 1796916376.3028307,
+      "ended": 1796916376.4131515,
+      "status": "DONE"
+    },
+    {
+      "id": "normal-start",
+      "started": 1796916376.5148485,
+      "ended": 1796916378.4002404,
+      "status": "DONE"
+    },
+    {
+      "id": "normal",
+      "started": 1796916378.4558773,
+      "ended": 1796916378.735848,
+      "status": "DONE"
+    },
+    {
+      "id": "normal-stop",
+      "started": 1796916378.8375921,
+      "ended": 1796916378.90125,
+      "status": "DONE"
+    },
+    {
+      "id": "trap-start",
+      "started": 1796916378.9524052,
+      "ended": 1796916380.4783297,
+      "status": "DONE"
+    },
+    {
+      "id": "trap-observe",
+      "started": 1796916380.5296018,
+      "ended": 1796916382.282558,
+      "status": "DONE"
+    },
+    {
+      "id": "trap-interrupt",
+      "started": 1796916382.3334503,
+      "ended": 1796916382.4200997,
+      "status": "DONE"
+    },
+    {
+      "id": "recover",
+      "started": 1796916382.5219893,
+      "ended": 1796916394.3613818,
+      "status": "DONE"
+    },
+    {
+      "id": "trap-stop",
+      "started": 1796916394.46353,
+      "ended": 1796916394.5178473,
+      "status": "DONE"
+    },
+    {
+      "id": "shutdown",
+      "started": 1796916394.5688405,
+      "ended": 1796916395.2771635,
+      "status": "DONE"
+    }
+  ],
+  "service_subtree_empty": true
+}
