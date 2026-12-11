@@ -49,6 +49,7 @@ static inline void edu_remove(struct edu_queue *q, size_t i)
  * or reply right. A queued request hasn't touched hardware and can vanish. */
 static inline struct edu_request edu_cancel(struct edu_queue *q, size_t i)
 {
+    if (i >= q->count) return (struct edu_request){0};
     struct edu_request req = q->slots[i];
     if (i == 0 && q->active)
         q->slots[0] = (struct edu_request){0};
@@ -59,6 +60,7 @@ static inline struct edu_request edu_cancel(struct edu_queue *q, size_t i)
 
 static inline struct edu_request edu_retire(struct edu_queue *q)
 {
+    if (!q->count) return (struct edu_request){0};
     struct edu_request req = q->slots[0];
     edu_remove(q, 0);
     q->active = 0;

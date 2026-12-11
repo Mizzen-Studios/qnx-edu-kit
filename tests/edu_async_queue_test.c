@@ -6,6 +6,8 @@ int main(void)
     struct edu_queue q = {0};
     int ocb;
     assert(!edu_begin(&q));
+    assert(!edu_retire(&q).rcvid && !q.count);
+    assert(!edu_cancel(&q, 0).rcvid && !q.count);
     for (int i = 1; i <= 8; ++i)
         assert(!edu_enqueue(&q, (struct edu_request){.rcvid=i, .ocb=&ocb}));
     assert(edu_enqueue(&q, (struct edu_request){.rcvid=9}) == EAGAIN);
