@@ -24,7 +24,7 @@ See [STATUS.md](STATUS.md) for requirements, technical details and what has been
 
 ## Five-minute HOST ONLY judge path
 
-No QNX hardware, SDK, image or QEMU required. From the repository root with Python 3, Git and a POSIX shell (make is optional):
+No QNX hardware, SDK, image or QEMU required. From the repository root with Python 3, Git, a host C compiler and a POSIX shell (make is optional):
 
 1. Read [the source-bound wrong/correct/finish journey](docs/JUDGES.md).
 2. Inspect [the one-notebook checklist](docs/coherent-journey.md) and [codelab](codelab/codelab.md); reading does not execute native commands.
