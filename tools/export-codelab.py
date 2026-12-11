@@ -54,7 +54,7 @@ def prepare(root, stage):
     source = re.sub(r'\]\(([^)\s]+)\)', relocate, source)
     (stage / 'codelab.md').write_text(source)
     # Only repository-authored text/diagrams, never native build outputs or SDKs.
-    for folder in ('docs', 'steps', 'native'):
+    for folder in ('codelab', 'docs', 'steps', 'native'):
         for path in (root / folder).rglob('*'):
             if not path.is_file() or 'site' in path.relative_to(root).parts:
                 continue

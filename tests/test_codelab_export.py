@@ -13,6 +13,17 @@ spec.loader.exec_module(export)
 
 
 class CodelabExport(unittest.TestCase):
+    def test_prepare_copies_linked_codelab_assets(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'codelab').mkdir()
+            (root / 'stage').mkdir()
+            (root / 'codelab/reference.md').write_text('[Notes](notes.md)\n')
+            (root / 'codelab/notes.md').write_text('Tutorial notes\n')
+            export.prepare(root, root / 'stage')
+            self.assertIn('](codelab/notes.md)', (root / 'stage/codelab.md').read_text())
+            self.assertEqual((root / 'stage/codelab/notes.md').read_text(), 'Tutorial notes\n')
+
     def test_prepare_preserves_same_document_link(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
