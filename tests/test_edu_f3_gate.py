@@ -162,6 +162,14 @@ class EduF3Gate(unittest.TestCase):
                     self.assertEqual(owner.calls[-1], "abort")
                     self.assertNotIn("replacement_quiescent", owner.calls)
 
+    def test_corrupted_capture_framing_refuses_before_stop(self):
+        owner = Owner()
+        owner.rows["observer_reply"]["pidin_threads"] = (
+            "header\v" + owner.rows["observer_reply"]["pidin_threads"])
+        with self.assertRaisesRegex(ValueError, "invalid F3 capture framing"):
+            self.run_policy(owner)
+        self.assertEqual(owner.calls, ["first_ready", "observer_reply", "abort"])
+
     def test_synthetic_replay_does_not_require_owner(self):
         owner = Owner()
         receipt = replay(list(owner.rows.values()), RAW, pins=PINS,

@@ -9,6 +9,15 @@ WRITE = re.compile(
 )
 
 
+def capture_lines(text):
+    if not isinstance(text, str):
+        raise ValueError("missing text capture")
+    text = text.replace("\r\n", "\n")
+    if not re.fullmatch(r"[ -~\t\n]*", text):
+        raise ValueError("invalid F3 capture framing")
+    return text.removesuffix("\n").split("\n")
+
+
 def write_observation(transcript, *, observer_pid, exit_status, source):
     """Parse a dedicated observer capture and independently collected exit status.
 
@@ -20,7 +29,7 @@ def write_observation(transcript, *, observer_pid, exit_status, source):
         raise ValueError("explicit observation source required")
     if type(observer_pid) is not int or observer_pid <= 0 or type(exit_status) is not int:
         raise ValueError("invalid observer PID or exit status")
-    rows = [line.strip() for line in transcript.splitlines()]
+    rows = [line.strip() for line in capture_lines(transcript)]
     events = [line for line in rows if line.startswith(("EDU CLIENT ", "EDU F3 "))]
     if len(events) != 2:
         raise ValueError("expected one waiting row and one F3 write row")
@@ -79,7 +88,7 @@ def main():
     parser.add_argument("--source", required=True, choices=("SYNTHETIC_HOST", "QNX_SERIAL"))
     args = parser.parse_args()
     try:
-        observation = write_observation(args.transcript.read_text(),
+        observation = write_observation(args.transcript.read_bytes().decode("ascii"),
                                         observer_pid=args.observer_pid,
                                         exit_status=args.exit_status, source=args.source)
     except (OSError, ValueError) as exc:
@@ -96,12 +105,12 @@ def held_write(driver_log, observer_log, pidin_threads, *, observer_pid):
     if type(observer_pid) is not int or observer_pid <= 1:
         raise ValueError("invalid owned observer PID")
     trap = "EDU ASYNC trap missing MsgReply seq=1 result=3628800 ack=00000000"
-    if driver_log.splitlines().count(trap) != 1:
+    if capture_lines(driver_log).count(trap) != 1:
         raise ValueError("expected exactly one trap after factorial IRQ ACK")
-    if observer_log.splitlines() != [f"EDU CLIENT waiting pid={observer_pid} input=10"]:
+    if capture_lines(observer_log) != [f"EDU CLIENT waiting pid={observer_pid} input=10"]:
         raise ValueError("observer did not remain at its write")
     # Same stock 'pidin -p PID threads' column pattern used by F2.
-    matching = [line for line in pidin_threads.splitlines()
+    matching = [line for line in capture_lines(pidin_threads)
                 if re.match(rf"\s*{observer_pid}\s+[0-9]+\s+", line)]
     if len(matching) != 1 or not re.fullmatch(
         rf"\s*{observer_pid}\s+1\s+edu_async_client\s+\d+[rfo]?\s+REPLY(?:\s+\d+)?\s*", matching[0]
