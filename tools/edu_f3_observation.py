@@ -61,7 +61,7 @@ OWNER = re.compile(
 
 def owner_wait(row, *, step, pid, kind, code):
     """Match a single custody row against the known child and expected wait."""
-    match = OWNER.fullmatch(row)
+    match = OWNER.fullmatch(row) if isinstance(row, str) else None
     if not match or (match[1], int(match[2]), match[3], int(match[4])) != (step, pid, kind, code):
         raise ValueError("owner child status disagrees")
     return match[0]

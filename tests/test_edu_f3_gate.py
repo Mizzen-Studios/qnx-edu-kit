@@ -145,6 +145,23 @@ class EduF3Gate(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, expected):
                     supervise(owner, pins=pins, errno_explanation={77: "fixture"}, clock=lambda: 100)
 
+    def test_missing_or_null_early_wait_refuses_before_replacement(self):
+        for event in ("old_driver_gone", "observer_exit"):
+            for null in (False, True):
+                with self.subTest(event=event, null=null):
+                    owner = Owner()
+                    pins = dict(PINS, qnx_sigkill=9, owner_sha256="e"*64)
+                    owner.rows["first_ready"]["owner_readback_sha256"] = pins["owner_sha256"]
+                    if event == "observer_exit":
+                        owner.rows["old_driver_gone"]["owner_row"] = "EDU F3 OWNER step=stop-trap pid=20 kind=signal code=9 errno=0"
+                    if null:
+                        owner.rows[event]["owner_row"] = None
+                    with self.assertRaisesRegex(ValueError, "owner child status"):
+                        supervise(owner, pins=pins, errno_explanation={77: "fixture"},
+                                  clock=lambda: 100)
+                    self.assertEqual(owner.calls[-1], "abort")
+                    self.assertNotIn("replacement_quiescent", owner.calls)
+
     def test_synthetic_replay_does_not_require_owner(self):
         owner = Owner()
         receipt = replay(list(owner.rows.values()), RAW, pins=PINS,

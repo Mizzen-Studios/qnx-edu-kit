@@ -97,7 +97,7 @@ def evaluate(events, observer_log, *, pins, errno_explanation, source):
         check_owner_pin(first, pins)
         owner_wait(gone.get("owner_row", ""), step="stop-trap", pid=old,
                    kind="signal", code=pins["qnx_sigkill"])
-        owner_wait(failed["owner_row"], step="collect-observer", pid=writer,
+        owner_wait(failed.get("owner_row"), step="collect-observer", pid=writer,
                    kind="exit", code=3)
     match = QUIET.fullmatch(quiet.get("raw_row", ""))
     require(match and int(match[1]) == new and quiet.get("owned_exclusive_pci") is True,
@@ -206,7 +206,7 @@ def _supervise(owner, *, pins, errno_explanation, clock, source):
                 gone.get("pid_absent") is True and gone.get("endpoint_absent") is True,
                 "old driver or endpoint not proven gone")
         if source == "QNX_SERIAL":
-            owner_wait(gone["owner_row"], step="stop-trap", pid=old,
+            owner_wait(gone.get("owner_row"), step="stop-trap", pid=old,
                        kind="signal", code=pins["qnx_sigkill"])
         failed = step("observer_exit", observer_pid=held["pid"])
         raw = owner.observer_log()
@@ -218,7 +218,7 @@ def _supervise(owner, *, pins, errno_explanation, clock, source):
                 observation["errno"] in errno_explanation and
                 observation["errno"] != held["qnx_eagain"], "no qualifying failed write")
         if source == "QNX_SERIAL":
-            owner_wait(failed["owner_row"], step="collect-observer", pid=held["pid"],
+            owner_wait(failed.get("owner_row"), step="collect-observer", pid=held["pid"],
                        kind="exit", code=3)
         quiet = step("replacement_quiescent")
         match = QUIET.fullmatch(quiet.get("raw_row", ""))
