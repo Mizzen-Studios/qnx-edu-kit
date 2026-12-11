@@ -13,6 +13,16 @@ spec.loader.exec_module(export)
 
 
 class CodelabExport(unittest.TestCase):
+    def test_prepare_preserves_same_document_link(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'codelab').mkdir()
+            (root / 'stage').mkdir()
+            source = '[Jump to setup](#setup)\n\n## Setup\n'
+            (root / 'codelab/reference.md').write_text(source)
+            self.assertEqual(export.prepare(root, root / 'stage'), source)
+            self.assertEqual((root / 'stage/codelab.md').read_text(), source)
+
     def test_canonical_tutorial_copy_and_receipt_filenames(self):
         subprocess.run(['python3', str(ROOT/'tools/tutorial_copy.py')], check=True, capture_output=True)
         text=(ROOT/'codelab/reference.md').read_text()

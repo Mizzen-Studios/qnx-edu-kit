@@ -45,8 +45,10 @@ def prepare(root, stage):
     # leaving all teaching content, metadata, durations and status unchanged.
     def relocate(match):
         link = match.group(1)
-        target = local_target(root / 'codelab', link, root)
         u = urlsplit(link)
+        if not u.path and not u.scheme and not u.netloc:
+            return '](' + link + ')'
+        target = local_target(root / 'codelab', link, root)
         suffix = ('?' + u.query if u.query else '') + ('#' + u.fragment if u.fragment else '')
         return '](' + (target.relative_to(root).as_posix() + suffix if target else link) + ')'
     source = re.sub(r'\]\(([^)\s]+)\)', relocate, source)
@@ -106,6 +108,9 @@ def validate(folder, root):
         raise ValueError('essential first-step warnings omitted by upstream')
     external = []
     for link in parser.links:
+        parts = urlsplit(link)
+        if not parts.path and not parts.scheme and not parts.netloc:
+            continue  # Same-document links do not refer to exported files.
         if local_target(folder, link, folder) is None:
             external.append(link)
     originals = sorted(digest(p) for p in (root / 'docs/diagrams').glob('*.svg'))
