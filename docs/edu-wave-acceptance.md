@@ -74,3 +74,13 @@ is published. Linux TTY/host replay results are not QNX readbacks.
   Have an independent reviewer bind those facts to the same stock fixture
   before compile and compare again against the live inventory before
   execution. No reviewed BAR or unused identity was established.
+
+## Wave-2 host-only evidence boundaries
+
+- F3 review now checks the owner ELF readback against a separate pin and
+  requires owned wait rows for both the reader exit and replacement stop.
+  This verifies evidence shape and consistency, not the live adapter or
+  a QNX process-death outcome on the current tip.
+- F4 rejects malformed credential-header pins and mismatched samples.
+  Independently verified stock BAR0 extent, IRQ and unused UID/GID remain
+  prerequisites. A synthetic credential sample cannot satisfy them.
