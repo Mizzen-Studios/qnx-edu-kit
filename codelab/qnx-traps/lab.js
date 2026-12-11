@@ -15,13 +15,13 @@ for(const step of catalog.steps){
  }
  const button=document.createElement('button');button.type='button';button.textContent='Check this step';
  const feedback=document.createElement('div');feedback.setAttribute('role','status');feedback.setAttribute('aria-live','polite');
- let retries=0;
+ const attemptedWrong=new Set();
  const check=(reveal=false)=>{
   const choice=answers[step.id];
   if(choice===undefined && !reveal){feedback.textContent='MISSING: Choose an answer.';return false;}
   const correct=choice===step.answer;
-  if(!correct && !reveal)retries++;
-  const detail=correct || reveal || retries>=2?' Diagnosis: '+step.diagnosis+' Fix: '+step.fix:' Hint: '+step.hint;
+  if(!correct && !reveal)attemptedWrong.add(choice);
+  const detail=correct || reveal || attemptedWrong.size>=2?' Diagnosis: '+step.diagnosis+' Fix: '+step.fix:' Hint: '+step.hint;
   feedback.textContent=(reveal?'SOLUTION':correct?'CORRECT — HOST reasoning only.':'RETRY')+' Observation: '+step.observation+detail;
   return correct;
  };
