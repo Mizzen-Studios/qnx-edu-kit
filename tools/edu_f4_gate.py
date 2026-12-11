@@ -55,7 +55,9 @@ def evaluate(pins, wrong, correct):
                        f"EDU F4 OBSERVE pid={row['pid']} uid={identity} euid={identity} "
                        f"gid={identity} egid={identity}"]
         require(isinstance(row.get("log"), bytes), "missing raw application log")
-        require(row["log"].decode("ascii").splitlines() == [*expect, "EDU F4 END result=0"],
+        log = row["log"].replace(b"\r\n", b"\n")
+        require(re.fullmatch(rb"[ -~\n]+", log), "invalid application log framing")
+        require(log.decode("ascii").removesuffix("\n").split("\n") == [*expect, "EDU F4 END result=0"],
                 "unexpected probe rows")
     sample = correct.get("credential_sample")
     require(isinstance(sample, dict), "missing independently collected credential sample")

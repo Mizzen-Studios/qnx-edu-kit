@@ -94,3 +94,13 @@ EDU F4 END result=0
                 wrong["log"] = invalid
                 with self.assertRaisesRegex(ValueError, "missing raw application log"):
                     evaluate(pins, wrong, correct)
+
+    def test_application_log_line_framing(self):
+        pins, wrong, correct = self.rows()
+        wrong["log"] = wrong["log"].replace(b"\n", b"\r\n")
+        evaluate(pins, wrong, correct)
+        for separator in (b"\v", b"\f", b"\r", b"\x1c", b"\xff"):
+            pins, wrong, correct = self.rows()
+            wrong["log"] = wrong["log"].replace(b"\n", separator)
+            with self.assertRaisesRegex(ValueError, "invalid application log framing"):
+                evaluate(pins, wrong, correct)
