@@ -104,3 +104,13 @@ EDU F4 END result=0
             wrong["log"] = wrong["log"].replace(b"\n", separator)
             with self.assertRaisesRegex(ValueError, "invalid application log framing"):
                 evaluate(pins, wrong, correct)
+
+    def test_credential_sample_framing(self):
+        pins, wrong, correct = self.rows()
+        pins["pidin_header"] = b"PID UID EUID GID EGID"
+        sample = correct["credential_sample"]
+        sample["output"] = pins["pidin_header"] + b"\r\n" + sample["output"]
+        evaluate(pins, wrong, correct)
+        sample["output"] = sample["output"].replace(b"\r\n", b"\r")
+        with self.assertRaisesRegex(ValueError, "invalid credential sample framing"):
+            evaluate(pins, wrong, correct)

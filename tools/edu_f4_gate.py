@@ -75,7 +75,9 @@ def evaluate(pins, wrong, correct):
     require(isinstance(sample.get("output"), bytes), "missing raw pidin capture")
     # Retain the full command capture. A header is optional; the exact
     # stock header is separately pinned rather than guessed on the host.
-    output = [line.split() for line in sample["output"].splitlines() if line.strip()]
+    raw = sample["output"].replace(b"\r\n", b"\n")
+    require(re.fullmatch(rb"[ -~\t\n]+", raw), "invalid credential sample framing")
+    output = [line.split() for line in raw.split(b"\n") if line.strip()]
     header = pins.get("pidin_header")
     if header is not None:
         require(isinstance(header, bytes) and len(header.splitlines()) == 1
