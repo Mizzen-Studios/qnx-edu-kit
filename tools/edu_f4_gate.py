@@ -54,6 +54,7 @@ def evaluate(pins, wrong, correct):
                        f"EDU F4 adjacent_page errno={eperm}",
                        f"EDU F4 OBSERVE pid={row['pid']} uid={identity} euid={identity} "
                        f"gid={identity} egid={identity}"]
+        require(isinstance(row.get("log"), bytes), "missing raw application log")
         require(row["log"].decode("ascii").splitlines() == [*expect, "EDU F4 END result=0"],
                 "unexpected probe rows")
     sample = correct.get("credential_sample")

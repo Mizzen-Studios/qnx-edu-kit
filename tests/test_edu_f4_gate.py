@@ -86,3 +86,11 @@ EDU F4 END result=0
                 pins["pidin_header"] = header
                 with self.assertRaisesRegex(ValueError, "invalid pidin header pin"):
                     evaluate(pins, wrong, correct)
+
+    def test_application_log_requires_raw_bytes(self):
+        for invalid in (None, "not raw bytes", bytearray(b"not immutable")):
+            with self.subTest(invalid=invalid):
+                pins, wrong, correct = self.rows()
+                wrong["log"] = invalid
+                with self.assertRaisesRegex(ValueError, "missing raw application log"):
+                    evaluate(pins, wrong, correct)
