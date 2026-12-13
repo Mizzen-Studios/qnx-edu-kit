@@ -30,7 +30,7 @@ Duration: 2:00
 
 **Predict:** Does exit zero prove a peripheral did the requested operation?
 
-**Run:** Open the [host reasoning lab](qnx-traps/index.html), answer the oracle question, and check it. No guest starts.
+**Run:** Open the [host reasoning lab](../docs/site/codelab/qnx-traps/index.html), answer the oracle question, and check it. No guest starts.
 
 **See — 15 Nov:** `LEARNER_RC=0` follows the wrong readback in the [wrong native capture](../docs/acceptance/recording-20261115b/retry-20261115c/wrong-native.txt).
 

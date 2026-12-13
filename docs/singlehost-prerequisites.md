@@ -1,5 +1,10 @@
 # Historical single-host package/session prerequisites
 
+**Managed QNX host:** Native and SDK launch recipes in the README are historical
+or standalone. Do not run them on the shared host. Only the
+[guarded F2 R4 route](f2-r4-payload-gate.md) is a current managed-host
+candidate, and it requires coordinated cutover and separate approval.
+
 **Not the supported learner entry.** Single-host **BLOCKED_NATIVE_TIMEOUT** ([Nov9 receipt](acceptance/choice-a-20261109/receipt.json)); root cause **UNVERIFIED**. No more single-host runs, timeout tuning or cap increases. Use [supported split-host](learner-route.md): SDK guest build → STOP/REAP guest → capped HOST QEMU. Commands below preserve the prior setup record, not a new execution instruction.
 
 This is not an SDK installer. Use your existing licensed SDP8 and compatible

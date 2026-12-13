@@ -2,18 +2,12 @@
 
 **10 Dec recording:** [video](https://youtu.be/nKoNnGrwyS0) · [recording-run receipt](docs/acceptance/edu-video-capture-20261210/RESULT.md).
 
-**Managed QNX host:** Native and SDK launch recipes below are historical
-or standalone. Do not run them on the shared host. Only the
-[guarded F2 R4 route](docs/f2-r4-payload-gate.md) is a current managed-host
-candidate, and it requires coordinated cutover and separate approval.
-
-
 For programmers who know C and are new to QNX. Build a driver for a virtual
 device, break it on purpose, and learn why a program can succeed while the
 device still gives the wrong answer.
 
 - [Follow the tutorial](codelab/codelab.md)
-- [Watch the demo](https://youtu.be/hI8-QtwMg8A) — 15 Nov 2026 capture, 106 files, source `6822229b` ([recording-20261115b/retry-20261115c](docs/acceptance/recording-20261115b/retry-20261115c/RESULT.md)).
+- [Watch the demo](https://youtu.be/nKoNnGrwyS0) — 10 Dec 2026 F2 R4 lesson ([recording receipt](docs/acceptance/edu-video-capture-20261210/RESULT.md)).
 - **2-minute host check:** run `sh verify.sh --host-only` with Python 3 in a Git checkout. No QNX setup needed.
 
 See [STATUS.md](STATUS.md) for requirements, technical details and what has been tested.

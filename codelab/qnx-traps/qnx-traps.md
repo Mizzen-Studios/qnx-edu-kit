@@ -12,7 +12,7 @@ authors: Mizzen Studios
 ## Overview — HOST only
 Duration: 2:00
 
-[Open the interactive worksheet](index.html). It runs locally, including offline. No installation, account, SDK or QEMU is required. Python 3 is needed only for the CLI checker. Browser JavaScript is needed only for interactive feedback. This is original Apache-2.0 teaching material, not an official QNX codelab or a submission to qnx/codelabs.
+[Open the interactive worksheet](../../docs/site/codelab/qnx-traps/index.html). It runs locally, including offline. No installation, account, SDK or QEMU is required. Python 3 is needed only for the CLI checker. Browser JavaScript is needed only for interactive feedback. This is original Apache-2.0 teaching material, not an official QNX codelab or a submission to qnx/codelabs.
 
 You will predict a result, select a diagnosis, inspect per-step feedback, and explain the correction. All observations below are **expected scenario observations**, not newly captured QNX output. The worksheet checks your selected reasoning only: HOST_STATIC_REASONING. Native validation is **NOT_RUN**. No compiler, actual process blocking, permissions or hardware behavior is tested.
 
